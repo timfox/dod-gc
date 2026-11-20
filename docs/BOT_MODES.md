@@ -78,8 +78,14 @@ those are the beach (3) and the bunker (3) satchels. Not done: areas without a c
 
 ## Ledges the baker links as jumps (charlie, 544-596 x 992-1056, z 364)
 
-The baker's JUMP limit is 45 units, but a standing jump of 44 does not clear a 44-unit ledge reliably. On charlie the walkable top of a solid
-block (origin z 364, x 480-584) sits 44 units above the floor east of it (z 320, x >= 592); bots stood below it for 100+ s on every trip between
-the north and the satchels (top stuck edges 1728->95, 159->95, 1728->1244). Fix on the bot side: a duck-jump (the legs are tucked once the bot is
-airborne) for jump links that rise more than 30 units and for the one stall hop a stalled route gets (dod_bot.cpp, `jump_duck`). The baked graph
-stays as it is: raising or lowering the baker limit would only drop the link and strand the top of the block.
+A jump link's start node is the real floor at that point (the baker takes each node's z from find_ground at its own x,y: node 1729 at 608,1024,326, the
+crest at 640,992 is 340, the roof lip 364), so a link of rise 38 is a valid duck-jump from its start node. The bots failed it because the route code counted
+the start node "reached" within 40 units horizontally and 40 in height: they took off from about (630,1050,z 305), 37 units away and 22 lower, where the lip is
+about 60 high. Three Allied attackers spent 420 s of a 900 s run in that zone (jg2b) with 74 "jump link failed 3 times" events. Fixes in dod_bot.cpp: the foot of
+a jump link is a take-off point (20 units, 12 in height; after 4 s it counts as reached), a link is run at and jumped at its edge with a duck for rises over 30
+units, a miss is retried from the highest floor within 64 units, three launches at one link penalise it 30 s, and the planner charges 120 more for links of
+rise 30-64. Measured on charlie, 8 bots, 900 s (jumplog): lip zone 420 s -> 70 s, link failures 74 -> 36, jump starts 262 -> 146 (link 130 -> 51, escape 81 -> 61,
+stall hop 38 -> 19). Every other jump (stall hop, escape, planner) goes through one gate (low lip only, one per 2 s, two per 64-unit spot per 30 s, a wall or
+hedgehog is gone round); 174 refusals were against a wall in jg2b, none of the 132 non-link jumps were taken where both traces were blocked.
+Jump links of rise over 56 on the committed graphs (a duck-jump clears about 62, keep a margin): charlie 47 of 405, avalanche 13/108, caen 11/258, forest 53/360,
+vicenza 30/187, switch 23/141, flugplatz 19/234, others fewer. Not changed.
