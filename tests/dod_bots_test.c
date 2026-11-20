@@ -532,7 +532,7 @@ static float real_edge_cost(const DodNav *nav, int a, int b)
 	if (kind == DOD_NAV_JUMP) {
 		c += 64.0f;
 		if (bz - az > 30.0f && bz - az <= 64.0f)
-			c += 120.0f;	/* a ledge only a duck-jump clears */
+			c += 2000.0f;	/* a ledge only a duck-jump clears */
 	} else if (kind == DOD_NAV_DROP)
 		c += 16.0f;
 	else if (kind == DOD_NAV_LADDER)
