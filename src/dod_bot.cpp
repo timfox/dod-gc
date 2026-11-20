@@ -190,6 +190,7 @@ typedef struct DodBotState {
 	float next_unseen_log, last_fire;
 	/* one engagement: from sighting to losing the target for a second (see the log in RunBot) */
 	float eng_start, eng_dist0, eng_dist_min;
+	int goal_group;		/* the object group the current goal point wants (0 none): a carrier of it keeps to the point and does not go hunting */
 	int fetching;		/* the goal is an object to pick up (satchel) before the point that needs it */
 	float group_wait_until;	/* attackers going to a point that needs several players hold back until the group is together */
 	int eng_frames, eng_fired, eng_why_far, eng_why_react, eng_why_aim, eng_why_pause, eng_why_reload, eng_why_noammo;
@@ -1220,6 +1221,7 @@ static void PickGoal( CBasePlayer *pBot, DodBotState *state )
 	state->goal = views[i].center;
 	state->goal_mins = views[i].mins;
 	state->goal_maxs = views[i].maxs;
+	state->goal_group = views[i].object_group;
 	{
 		/* a point that wants a carried object (charlie's TNT areas): fetch the nearest object first, then take it to the point */
 		int fetch = 0;
@@ -2134,8 +2136,9 @@ static void BotThink( CBasePlayer *pBot, DodBotState *state, CBasePlayer *enemy 
 	}
 	if( enemy )
 		ws |= DOD_WS_ENEMY_VISIBLE | DOD_WS_ENEMY_KNOWN;
-	else if( now < state->known_until && !Dod_NavInHazard( &g_nav, team, state->known_pos.x, state->known_pos.y, state->known_pos.z ) )
-		ws |= DOD_WS_ENEMY_KNOWN;	/* (an enemy last seen or heard inside a zone that would kill us is not worth the trip) */
+	else if( now < state->known_until && !Dod_NavInHazard( &g_nav, team, state->known_pos.x, state->known_pos.y, state->known_pos.z ) &&
+		!( state->goal_group && DodGC_PlayerCarriesGroup( pBot, state->goal_group ) ) )
+		ws |= DOD_WS_ENEMY_KNOWN;	/* a carrier of the charge its point wants does not go after an enemy it merely heard of (ls2: two carriers at point 1 left to seek at 771 s) */	/* (an enemy last seen or heard inside a zone that would kill us is not worth the trip) */
 	if( pBot->pev->health < state->prev_health - 0.5f )
 		state->hurt_at = now;
 	state->prev_health = pBot->pev->health;
