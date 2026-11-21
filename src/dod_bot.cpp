@@ -1032,6 +1032,21 @@ static BOOL InsideGoal( const DodBotState *state, const Vector &origin )
 		&& origin.z >= state->goal_mins.z - 72.0f && origin.z <= state->goal_maxs.z + 72.0f;
 }
 
+/* Another bot of the team that carries an object of this group and is taking it to this point (the others of the group escort it). */
+static BOOL TeammateCarries( CBasePlayer *pBot, int team, int group, int point )
+{
+	int j;
+	for( j = 1; j <= gpGlobals->maxClients && j <= DOD_BOT_MAX_SLOTS; j++ )
+	{
+		CBasePlayer *pOther = PlayerAt( j );
+		DodBotState *other = BotState( j );
+		if( pOther && pOther != pBot && other && DodBots_IsBot( pOther ) && pOther->IsAlive() && TeamOf( pOther ) == team &&
+			other->has_goal && other->goal_id == point && DodGC_PlayerCarriesGroup( pOther, group ) )
+			return TRUE;
+	}
+	return FALSE;
+}
+
 static void PickGoal( CBasePlayer *pBot, DodBotState *state )
 {
 	PhaseTimer timer( DOD_PH_GOAL );
@@ -1154,6 +1169,32 @@ static void PickGoal( CBasePlayer *pBot, DodBotState *state )
 		{
 			id = team_target[my_team];
 			kind = DOD_BOT_GOAL_ATTACK;
+			/* Split: a bot that has not yet gone for the team target does not make a third at a point that two attackers are
+			 * already going for while another point is still unplanted: it takes the nearest such point. */
+			if( state->goal_id != id || state->goal_kind != DOD_BOT_GOAL_ATTACK )
+			{
+				int ti = -1, best = -1, bi;
+				float bd = 1.0e9f;
+				for( bi = 0; bi < count; bi++ )
+					if( info[bi].id == id )
+						ti = bi;
+				if( ti >= 0 && info[ti].crowd >= 2 )
+				{
+					for( bi = 0; bi < count; bi++ )
+						if( bi != ti && !info[bi].blocked && info[bi].owner != my_team && info[bi].can_cap[my_team] &&
+							info[bi].crowd < 2 && info[bi].distance < bd )
+						{
+							bd = info[bi].distance;
+							best = bi;
+						}
+					if( best >= 0 )
+					{
+						if( state->goal_id != info[best].id )
+							ALERT( at_console, "DoD bot %s: point %d already has %d attackers, takes point %d\n", STRING( pBot->pev->netname ), id, info[ti].crowd, info[best].id );
+						id = info[best].id;
+					}
+				}
+			}
 		}
 	}
 	if( id < 0 )
@@ -1227,7 +1268,8 @@ static void PickGoal( CBasePlayer *pBot, DodBotState *state )
 		int fetch = 0;
 		Vector opos;
 		if( views[i].object_group && kind == DOD_BOT_GOAL_ATTACK && my_team >= DOD_TEAM_ALLIES && my_team <= DOD_TEAM_AXIS &&
-			!DodGC_PlayerCarriesGroup( pBot, views[i].object_group ) && DodGC_NearestObject( my_team, views[i].object_group, pBot->pev->origin, &opos ) )
+			!DodGC_PlayerCarriesGroup( pBot, views[i].object_group ) && DodGC_NearestObject( my_team, views[i].object_group, pBot->pev->origin, &opos ) &&
+			!( state->role == DOD_ROLE_ATTACKER && TeammateCarries( pBot, my_team, views[i].object_group, id ) ) )
 		{
 			state->goal = opos;
 			state->goal_mins = opos - Vector( 40, 40, 40 );
