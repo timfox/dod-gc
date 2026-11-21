@@ -1693,6 +1693,37 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 				state->path_idx > 0 ? Dod_NavEdgeKind( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx] ) : -1,
 				origin.x, origin.y, origin.z, nx, ny, nz, dist, line.flFraction, hull.flFraction, pBot->pev->velocity.Length(), pBot->pev->movetype );
 			{
+				/* why the detector fired: speed, wanted against actual direction, the floor's normal, a player within 48 units, and whether
+				 * standing still was intended (waiting for its group, arrived, in a fight) - one compact line per event, the first 80 */
+				static int why_logs;
+				if( why_logs < 80 )
+				{
+					TraceResult fl;
+					const float spd = pBot->pev->velocity.Length2D();
+					const float wl = sqrtf( ( nx - origin.x ) * ( nx - origin.x ) + ( ny - origin.y ) * ( ny - origin.y ) );
+					float cosw = 0.0f, near_d = 9999.0f;
+					int j;
+					for( j = 1; j <= gpGlobals->maxClients; j++ )
+					{
+						CBasePlayer *pO = PlayerAt( j );
+						if( pO && pO != pBot && pO->IsAlive() )
+						{
+							const float d = ( pO->pev->origin - origin ).Length();
+							if( d < near_d )
+								near_d = d;
+						}
+					}
+					if( spd > 1.0f && wl > 1.0f )
+						cosw = ( pBot->pev->velocity.x * ( nx - origin.x ) + pBot->pev->velocity.y * ( ny - origin.y ) ) / ( spd * wl );
+					UTIL_TraceLine( origin, origin - Vector( 0, 0, 48 ), ignore_monsters, pBot->edict(), &fl );
+					why_logs++;
+					ALERT( at_console, "DoD stuck why %s: speed %.0f cos(wanted,actual) %.2f ground normal %.2f,%.2f,%.2f (frac %.2f) node dist %.0f nearest player %.0f%s intended still: %s\n",
+						STRING( pBot->pev->netname ), spd, cosw, fl.vecPlaneNormal.x, fl.vecPlaneNormal.y, fl.vecPlaneNormal.z, fl.flFraction, dist, near_d,
+						near_d < 48.0f ? " (within 48)" : "",
+						now < state->group_wait_until ? "waiting for group" : state->arrived ? "arrived" : "no" );
+				}
+			}
+			{
 				/* where exactly is the way blocked: the player hull from the bot's own origin towards the node on the flat, then the same
 				 * straight along the move direction; hit entity, plane and whether the start is already solid */
 				static int diag_logs;
