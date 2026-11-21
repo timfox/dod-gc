@@ -1778,7 +1778,7 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			Dod_NavEdgeKind( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx] ) == DOD_NAV_JUMP )
 		{
 			/* A jump link: run at it, jump at its edge, duck in the air for a ledge over 30 units. Too close and too slow (or sideways):
-			 * step back about 64 units for a run-up. Three launches at one link in 12 s and it is penalised for 30 s and the route replanned. */
+			 * step back about 64 units for a run-up. Three launches at one link in 12 s and it is avoided for 600 s (a round) and the route replanned. */
 			const short lf = state->path[state->path_idx - 1], lt = state->path[state->path_idx];
 			const float spd = pBot->pev->velocity.Length2D();
 			const Vector to2( nx - origin.x, ny - origin.y, 0.0f );
@@ -1791,8 +1791,8 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			}
 			if( state->jl_count >= 3 )
 			{
-				ALERT( at_console, "DoD bot %s: jump link %d -> %d failed 3 times, penalised for 30 s, replanning\n", STRING( pBot->pev->netname ), (int)lf, (int)lt );
-				Dod_NavPenalize( &g_nav, lf, lt, now + 30.0f );
+				ALERT( at_console, "DoD bot %s: jump link %d -> %d failed 3 times, avoided for the rest of the round, replanning\n", STRING( pBot->pev->netname ), (int)lf, (int)lt );
+				Dod_NavPenalize( &g_nav, lf, lt, now + 600.0f );
 				state->jl_count = 0;
 				state->path_len = 0;
 				state->path_replan = now;

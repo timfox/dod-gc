@@ -1160,7 +1160,7 @@ int Dod_NavSearchStep(DodNav *nav, int budget, float now, int *path, int max_pat
 				Dod_NavNodePos(nav, cur, &ax, &ay, &az);
 				Dod_NavNodePos(nav, next, &bx, &by, &bz);
 				if (bz - az > 30.0f && bz - az <= 64.0f)
-					cost += 2000.0f;	/* a ledge only a duck-jump clears (30-64 units): used only when no walk round costs 2000 more (charlie's roof lip at 608,1024: the walk-round is 34 waypoints longer); a link nothing else reaches (the step onto point 1) is taken whatever it costs */
+					cost += 5000.0f;	/* a ledge only a duck-jump clears (30-64 units): used only when no walk round costs 5000 more (charlie's roof lip at 608,1024: the walk-round is 34 waypoints longer); a link nothing else reaches (the step onto point 1) is taken whatever it costs */
 			}
 			else if (kind == DOD_NAV_DROP)
 				cost += 16.0f;

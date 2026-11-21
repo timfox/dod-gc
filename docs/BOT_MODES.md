@@ -82,8 +82,8 @@ Update: the lip is still unreliable (ls2: 70 s in the zone, cr: about 250 s with
 was fixed was too strong. Route audit on the committed charlie graph (nearest nodes to the Allied spawn, both charge sources and the four plant points):
 with jump links forbidden or limited to rise 30, every objective is reachable on foot except point 1; the only jump on a route to point 1 is the last step
 854 (-2464,3200,392) -> 430 (-2560,3136,436) (floor grid: a ramp up to about 409 and a step of about 27 onto the platform: an ordinary jump). The roof lip
-(1729 at 608,1024,326) is a shortcut taken on the way from point 2 back to the charges (806 -> 700/1813), not a necessity: with 2000 extra cost for links of
-rise 30-64 the walk-around (34 waypoints longer) is chosen. The planner cost is now 2000 (was 120).
+(1729 at 608,1024,326) is a shortcut taken on the way from point 2 back to the charges (806 -> 700/1813), not a necessity: with 5000 extra cost for links of
+rise 30-64 the walk-around (34 waypoints longer) is chosen. The planner cost is now 5000 (2000 measured on RT: the lip was still used once; was 120), and a link that failed three times is avoided for 600 s (a round), not 30 s (every bot: the penalty table is shared).
 
 A jump link's start node is the real floor at that point (the baker takes each node's z from find_ground at its own x,y: node 1729 at 608,1024,326, the
 crest at 640,992 is 340, the roof lip 364), so a link of rise 38 is a valid duck-jump from its start node. The bots failed it because the route code counted
