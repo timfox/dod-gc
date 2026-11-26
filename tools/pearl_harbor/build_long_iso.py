@@ -68,6 +68,7 @@ def main():
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--baked-aircraft', action='append', default=[], metavar='SHOT:kate|val|zero',
                     help='use the already-baked Meshy aircraft sprite in this shot (repeatable)')
+    ap.add_argument('--start-silent', action='store_true', help='with --start: do not start the segment audio on the start shot')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
     a = ap.parse_args()
     if a.work.exists(): shutil.rmtree(a.work)
@@ -92,23 +93,22 @@ def main():
             if src.is_file():
                 shutil.copy2(src, dod / 'media' / name)
                 print('stage1', name)
-    # audio: stream MP3 from disc (prefer .mp3; never stage the 32 kHz PCM masters)
+    # audio: the v29 GameCube DOL stubs MP3 (snd_mp3_stub_gc.c, no mpg123).
+    # Stream 32 kHz mono 16-bit WAV from disc through FS_OpenStream / the 1 MiB
+    # ARAM audio ring. Do not load the 156 MiB beds resident.
     media = dod / 'media'
-    mp3s = list((a.film / 'audio').glob('*.mp3'))
-    if mp3s:
-        for pth in mp3s:
-            shutil.copy2(pth, media / pth.name)
-        print('staged mp3 beds:', len(mp3s))
-    else:
-        for pth in (a.film / 'audio').glob('*.wav'):
-            shutil.copy2(pth, media / pth.name)
-        print('WARNING: no mp3 beds; staged wav (still streamed, but large)')
+    wavs = list((a.film / 'audio').glob('ph_e2s*.wav'))
+    if not wavs:
+        raise SystemExit('missing film-long/audio/ph_e2s*.wav segment beds')
+    for pth in wavs:
+        shutil.copy2(pth, media / pth.name)
+    print('staged streamed wav beds:', len(wavs))
     chain = (a.film / 'film-ph_long.cfg').read_text()
     if a.baked_aircraft:
         n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
         print('baked aircraft cards staged:', n)
     global START; START = a.start
-    if a.start:  # make the named shot start its segment audio too, then kick it off
+    if a.start and not a.start_silent:  # make the named shot start its segment audio too, then kick it off
         seg_audio = None
         for l in chain.splitlines():
             m2 = re.search(r'mp3 playfile (\S+);', l)

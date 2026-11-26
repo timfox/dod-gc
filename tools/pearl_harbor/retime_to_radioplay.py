@@ -132,7 +132,7 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
              'cine_fps 0', 'cine_hud 0', 'cine_viewmodel 0', 'cine_stamp 0', 'cine_capture 0', 'dod_bots 0']
     for i, r in enumerate(rows):
         nxt = rows[i + 1]['shot'] if i + 1 < len(rows) else r['shot']  # hold last aftermath frame; do not drop to spawn
-        music = f"mp3 playfile media/ph_e2s{r['segment']}.mp3; " if r['first_in_segment'] else ''
+        music = f"mp3 playfile media/ph_e2s{r['segment']}.wav; " if r['first_in_segment'] else ''
         lines.append(f'alias {r["shot"]} "{music}film_cast {r["shot"]}; cine_onend {nxt}; cine_play {r["shot"]}"')
     (out / 'film-ph_long.cfg').write_text('\n'.join(lines) + '\n')
     if audio:
