@@ -1,0 +1,8 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+actor crew_01 axis none 3
+key 0.000 -2386.0 2380.0 151.0 0.00 stand
+key 44.211 -2378.0 2398.0 151.0 0.00 stand
+actor crew_02 axis none 2
+key 0.000 -2362.0 2380.0 151.0 0.00 stand
+key 44.211 -2354.0 2398.0 151.0 0.00 stand

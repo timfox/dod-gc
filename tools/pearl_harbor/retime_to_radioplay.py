@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Re-time the exported 104-shot Pearl Harbor rails to the radio-play mix.
+
+Picture spine: Episode 2 of the "Day of Infamy" radio play, segments 3-8
+(launch at 12:00 through the second wave at 53:00 in the mix, about 41 min).
+Each segment gets one or more production sequences. Within a segment every
+shot is stretched by the same factor, then each cut is snapped to the start of
+the nearest spoken line in the mix (so cuts land on narration changes), and
+the last shot ends exactly where the segment's audio ends.
+
+Outputs (default film-long/):
+  cine/<shot>.cam / .act   re-timed rails (camera keys, actor keys and fx times scaled)
+  film-ph_long.cfg         the shot chain; the first shot of each segment starts its audio
+  audio/ph_e2s<N>.wav      the segment's audio, 32 kHz mono 16-bit PCM (streamed by the engine)
+  timeline.csv / timeline.json
+"""
+from __future__ import annotations
+import argparse, csv, json, math, os, re, subprocess
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[2]
+MIXDIR = Path.home() / 'Music/PearlHarborDocumentary'
+
+# segment -> (mix start s, mix end s, sequences, title)
+SEGMENTS = [
+    (3, 12 * 60, 16 * 60, ['SQ01'], 'Launch'),
+    (4, 16 * 60, 21 * 60, ['SQ03', 'SQ02'], 'Opana Point and the harbor at dawn'),
+    (5, 21 * 60, 31 * 60, ['SQ04', 'SQ05'], 'First wave: airfields and Battleship Row'),
+    (6, 31 * 60, 36 * 60, ['SQ06'], 'Arizona'),
+    (7, 36 * 60, 43 * 60, ['SQ07', 'SQ08'], 'People in the fire'),
+    (8, 43 * 60, 53 * 60, ['SQ09', 'SQ10', 'SQ11', 'SQ12'], 'Second wave and Nevada'),
+]
+MAX_CAM_KEYS = 64
+SNAP_FRACTION = 0.35
+PUSH_PULL_STRETCH = 2.6   # above this, a two-key rail gets a return leg instead of a slow crawl          # a cut may move by up to 35% of the shorter neighbouring shot
+CAMERA_FIXES = {
+    # SQ09_SH007: v29 capture showed the camera behind a ship wall. Lift it and look down
+    # over the hull at the same deck crew and explosions (target ~1990,-2190,90).
+    'SQ09_SH007': ['key 0.000 2196.0 -2536.0 430.0 34.00 121.00 0.00 34.0 linear',
+                   'key 12.000 2224.0 -2508.0 452.0 36.00 125.00 0.00 34.0 smooth'],
+}
+
+def read_shots(cine: Path):
+    order = []
+    for line in (HERE / 'film/film-ph_full_attack.cfg').read_text().splitlines():
+        m = re.match(r'alias (SQ\d+_SH\d+) ', line)
+        if m: order.append(m.group(1))
+    shots = {}
+    for sid in order:
+        cam = (cine / f'{sid}.cam').read_text().splitlines()
+        keys = [l for l in cam if l.startswith('key ')]
+        dur = float(keys[-1].split()[1])
+        shots[sid] = dict(id=sid, seq=sid[:4], dur=dur, cam=cam, act=(cine / f'{sid}.act').read_text().splitlines())
+    return order, shots
+
+def speech_starts(cue_sheet: Path):
+    out = []
+    with cue_sheet.open() as f:
+        for r in csv.DictReader(f):
+            if r['layer'] in ('narration', 'voice'):
+                out.append(float(r['start_s']))
+    return sorted(out)
+
+def scale_line(line: str, k: float) -> str:
+    p = line.split()
+    if p and p[0] in ('key', 'fx'):
+        p[1] = f'{float(p[1]) * k:.3f}'
+        return ' '.join(p)
+    return line
+
+def plan(order, shots, starts):
+    rows = []
+    for seg, a, b, seqs, title in SEGMENTS:
+        ids = [s for q in seqs for s in order if shots[s]['seq'] == q]
+        src = sum(shots[s]['dur'] for s in ids)
+        k = (b - a) / src
+        # proportional cut points, then snap to the nearest spoken-line start
+        t = a; cuts = [a]
+        for s in ids[:-1]:
+            t += shots[s]['dur'] * k; cuts.append(t)
+        cuts.append(b)
+        snapped = [a]
+        for i in range(1, len(cuts) - 1):
+            lim = SNAP_FRACTION * min(cuts[i] - cuts[i - 1], cuts[i + 1] - cuts[i])
+            cand = [x for x in starts if abs(x - cuts[i]) <= lim and x - 0.25 > snapped[-1] + 2.0]
+            c = min(cand, key=lambda x: abs(x - cuts[i])) - 0.25 if cand else cuts[i]
+            snapped.append(max(c, snapped[-1] + 2.0))
+        snapped.append(b)
+        for i, s in enumerate(ids):
+            d = snapped[i + 1] - snapped[i]
+            rows.append(dict(segment=seg, segment_title=title, shot=s, mix_start=round(snapped[i], 3),
+                             duration=round(d, 3), source_duration=shots[s]['dur'],
+                             stretch=round(d / shots[s]['dur'], 3), first_in_segment=(i == 0)))
+    return rows
+
+def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
+    cine = out / 'cine'; cine.mkdir(parents=True, exist_ok=True)
+    for r in rows:
+        sh = shots[r['shot']]; k = r['duration'] / sh['dur']
+        cam = list(sh['cam'])
+        if r['shot'] in CAMERA_FIXES:
+            cam = [l for l in cam if not l.startswith('key ')] + CAMERA_FIXES[r['shot']]
+            r['note'] = 'camera lifted over ship wall'
+        cam = [scale_line(l, k) for l in cam]
+        keyi = [i for i, l in enumerate(cam) if l.startswith('key ')]
+        if len(keyi) == 2 and k > PUSH_PULL_STRETCH:
+            # A long hold on a short two-key move: push to the end pose at 55% of the
+            # shot, then ease 60% of the way back, so the frame keeps moving.
+            k0, k1 = cam[keyi[0]].split(), cam[keyi[1]].split()
+            ret = list(k1); ret[1] = f"{r['duration']:.3f}"
+            for j in range(2, 9):
+                a0, a1 = float(k0[j]), float(k1[j])
+                if j == 6:  # yaw: shortest way round
+                    a1 = a0 + ((a1 - a0 + 180) % 360 - 180)
+                ret[j] = f'{a1 + 0.6 * (a0 - a1):.2f}'
+            k1[1] = f"{r['duration'] * 0.55:.3f}"; k1[-1] = 'smooth'
+            cam[keyi[1]] = ' '.join(k1); cam.insert(keyi[1] + 1, ' '.join(ret))
+            r['note'] = (r.get('note', '') + ' push-pull rail').strip()
+        nkeys = sum(l.startswith('key ') for l in cam)
+        assert nkeys <= MAX_CAM_KEYS, r['shot']
+        # make the last key land exactly on the new duration
+        last = max(i for i, l in enumerate(cam) if l.startswith('key '))
+        p = cam[last].split(); p[1] = f"{r['duration']:.3f}"; cam[last] = ' '.join(p)
+        (cine / f"{r['shot']}.cam").write_text('\n'.join(cam) + '\n')
+        (cine / f"{r['shot']}.act").write_text('\n'.join(scale_line(l, k) for l in sh['act']) + '\n')
+    # shot chain
+    lines = ['// Pearl Harbor long cinematic: radio-play Episode 2 segments 3-8, generated by',
+             '// tools/pearl_harbor/retime_to_radioplay.py. Each segment\'s first shot starts its audio.',
+             'cine_fps 0', 'cine_hud 0', 'cine_viewmodel 0', 'cine_stamp 0', 'cine_capture 0', 'dod_bots 0']
+    for i, r in enumerate(rows):
+        nxt = rows[i + 1]['shot'] if i + 1 < len(rows) else 'film_cast_clear'
+        music = f"mp3 playfile media/ph_e2s{r['segment']}.wav; " if r['first_in_segment'] and audio else ''
+        lines.append(f'alias {r["shot"]} "{music}film_cast {r["shot"]}; cine_onend {nxt}; cine_play {r["shot"]}"')
+    (out / 'film-ph_long.cfg').write_text('\n'.join(lines) + '\n')
+    if audio:
+        ad = out / 'audio'; ad.mkdir(exist_ok=True)
+        for seg, a, b, *_ in SEGMENTS:
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(a), '-t', str(b - a), '-i', str(mix_wav),
+                            '-ac', '1', '-ar', '32000', '-c:a', 'pcm_s16le', '-af', 'afade=t=out:st=%f:d=0.4' % (b - a - 0.4),
+                            str(ad / f'ph_e2s{seg}.wav')], check=True)
+    with (out / 'timeline.csv').open('w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=['segment', 'segment_title', 'shot', 'mix_start', 'duration', 'source_duration', 'stretch', 'first_in_segment', 'note'])
+        w.writeheader(); [w.writerow({**{'note': ''}, **r}) for r in rows]
+    (out / 'timeline.json').write_text(json.dumps(rows, indent=1))
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--out', type=Path, default=HERE / 'film-long')
+    ap.add_argument('--mix', type=Path, default=MIXDIR / 'out/Episode2_radioplay.wav')
+    ap.add_argument('--cues', type=Path, default=MIXDIR / 'out/Episode2_final_cue_sheet.csv')
+    ap.add_argument('--no-audio', action='store_true')
+    a = ap.parse_args()
+    order, shots = read_shots(HERE / 'film/cine')
+    rows = plan(order, shots, speech_starts(a.cues))
+    write(rows, shots, a.out, a.mix, not a.no_audio)
+    total = sum(r['duration'] for r in rows)
+    print(f'{len(rows)} shots, {total / 60:.2f} min; stretch range {min(r["stretch"] for r in rows)}-{max(r["stretch"] for r in rows)}')
+    for seg, a_, b, seqs, title in SEGMENTS:
+        rs = [r for r in rows if r['segment'] == seg]
+        print(f'  seg {seg} {title}: {len(rs)} shots {sum(r["duration"] for r in rs):.1f}s from {"+".join(seqs)}')
+
+if __name__ == '__main__':
+    main()

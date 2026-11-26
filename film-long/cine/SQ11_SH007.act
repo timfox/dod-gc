@@ -1,0 +1,15 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+actor crew_01 axis none 3
+key 0.000 2314.0 430.0 36.0 0.00 stand
+key 26.264 2322.0 448.0 36.0 0.00 stand
+actor crew_02 axis none 2
+key 0.000 2338.0 430.0 36.0 0.00 stand
+key 26.264 2346.0 448.0 36.0 0.00 stand
+fx 4.432 smoke 2298.0 534.0 349.0 0.85 2
+fx 7.715 smoke 2432.0 514.0 349.0 1.10 1
+fx 10.998 smoke 2262.0 482.0 349.0 0.95 1
+fx 14.281 smoke 2374.0 591.0 349.0 1.25 1
+fx 17.564 smoke 2320.0 417.0 349.0 0.85 0
+fx 20.847 smoke 2466.0 560.0 349.0 1.10 0
+fx 1.067 smoke 2350.0 500.0 20.0 1.00 3

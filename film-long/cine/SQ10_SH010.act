@@ -1,0 +1,16 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+actor crew_01 allies none 3
+key 0.000 1964.0 -2220.0 76.0 0.00 stand
+key 20.000 1972.0 -2202.0 76.0 0.00 stand
+actor crew_02 allies none 2
+key 0.000 1988.0 -2220.0 76.0 0.00 stand
+key 20.000 1996.0 -2202.0 76.0 0.00 stand
+fx 3.904 explosion 2046.0 -2176.0 117.0 0.94 2
+fx 7.239 explosion 1912.0 -2168.0 117.0 0.72 1
+fx 3.500 smoke 1948.0 -2116.0 133.0 0.85 2
+fx 6.000 smoke 2082.0 -2136.0 133.0 1.10 1
+fx 8.500 smoke 1912.0 -2168.0 133.0 0.95 1
+fx 11.000 smoke 2024.0 -2059.0 133.0 1.25 1
+fx 13.500 smoke 1970.0 -2233.0 133.0 0.85 0
+fx 16.000 smoke 2116.0 -2090.0 133.0 1.10 0
