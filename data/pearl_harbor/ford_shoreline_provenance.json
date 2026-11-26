@@ -1,0 +1,11 @@
+{
+  "source": "User-supplied 1941 Pearl Harbor chart, attachment 1",
+  "image_dimensions_px": [
+    3635,
+    2784
+  ],
+  "feature": "Ford Island shoreline",
+  "classification": "visual inference from land/water color boundary; chart has no CRS supplied",
+  "extraction": "connected land-color component seeded inside Ford Island; 12-pixel north-to-south sections; 7-row median smoothing",
+  "units": "source chart pixels; map builder converts to 3 game units per chart pixel"
+}

@@ -1,0 +1,231 @@
+{
+  "mission_id": "pearl_harbor_full_attack",
+  "title": "Pearl Harbor: December 7, 1941",
+  "timezone": "Pacific/Honolulu",
+  "historical_start": "06:00",
+  "historical_end": "10:30",
+  "runtime_seconds": 1156,
+  "cinematic_clock": "GoldSrc cine_clock; cine_fps 0; cine_stamp 0; cine_capture 0",
+  "performance_target_fps": 30,
+  "adaptive_budget": {
+    "max_parsed_actors": 64,
+    "edict_reserve": 8,
+    "initial_active_actor_cap": 12,
+    "policy": "use live free-edict and camera-distance budgets; lower-priority background actors and effects drop first"
+  },
+  "events": [
+    {
+      "id": "carrier_launch",
+      "historical_time": "06:00",
+      "runtime_seconds": 0,
+      "accuracy": "DOCUMENTED",
+      "location": "carrier_stage",
+      "beats": [
+        "first-wave launch begins outside Oahu"
+      ],
+      "editorial_anchor_shot_id": "SQ01_SH001",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "ward_engagement",
+      "historical_time": "06:37-06:45",
+      "runtime_seconds": 76,
+      "accuracy": "APPROXIMATE",
+      "location": "harbor_entrance",
+      "beats": [
+        "USS Ward spots the midget submarine",
+        "Ward fires and drops depth charges",
+        "warning does not become a harbor-wide combat alert"
+      ],
+      "editorial_anchor_shot_id": "SQ02_SH001",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "radar_contact",
+      "historical_time": "07:02",
+      "runtime_seconds": 136,
+      "accuracy": "APPROXIMATE",
+      "location": "opana_radar",
+      "beats": [
+        "incoming aircraft are detected",
+        "the report is interpreted as an expected friendly arrival"
+      ],
+      "editorial_anchor_shot_id": "SQ03_SH001",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "approach_oahu",
+      "historical_time": "07:40-07:54",
+      "runtime_seconds": 188,
+      "accuracy": "APPROXIMATE",
+      "location": "north_shore_to_harbor",
+      "beats": [
+        "first-wave aircraft cross Oahu",
+        "routine morning activity continues until the attack begins"
+      ],
+      "editorial_anchor_shot_id": "SQ03_SH006",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "first_wave_attack",
+      "historical_time": "07:55",
+      "runtime_seconds": 264,
+      "accuracy": "APPROXIMATE",
+      "location": "airfields_and_harbor",
+      "beats": [
+        "surprise attack begins",
+        "alarms and localized response start"
+      ],
+      "editorial_anchor_shot_id": "SQ04_SH007",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "torpedo_attacks",
+      "historical_time": "07:57-08:00",
+      "runtime_seconds": 294,
+      "accuracy": "APPROXIMATE",
+      "location": "battleship_row",
+      "beats": [
+        "torpedo aircraft attack moored ships",
+        "USS West Virginia is hit",
+        "USS Oklahoma floods and begins listing"
+      ],
+      "editorial_anchor_shot_id": "SQ05_SH003",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "oklahoma_capsize",
+      "historical_time": "08:00-08:10",
+      "runtime_seconds": 326,
+      "accuracy": "APPROXIMATE",
+      "location": "uss_oklahoma",
+      "beats": [
+        "USS Oklahoma capsizes",
+        "survivors and rescuers respond at the waterline"
+      ],
+      "editorial_anchor_shot_id": "SQ05_SH006",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "arizona_explosion",
+      "historical_time": "08:06-08:10",
+      "runtime_seconds": 400,
+      "accuracy": "APPROXIMATE",
+      "location": "uss_arizona",
+      "beats": [
+        "USS Arizona suffers a magazine explosion",
+        "the ship burns and begins to sink"
+      ],
+      "editorial_anchor_shot_id": "SQ06_SH002",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "defenses_organize",
+      "historical_time": "08:10-08:20",
+      "runtime_seconds": 432,
+      "accuracy": "APPROXIMATE",
+      "location": "harbor_defenses",
+      "beats": [
+        "antiaircraft crews organize",
+        "surviving crews begin sustained defense"
+      ],
+      "editorial_anchor_shot_id": "SQ06_SH005",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "first_wave_withdrawal",
+      "historical_time": "08:20-08:30",
+      "runtime_seconds": 578,
+      "accuracy": "APPROXIMATE",
+      "location": "harbor_skyline",
+      "beats": [
+        "first-wave aircraft withdraw",
+        "smoke and fires remain across the harbor"
+      ],
+      "editorial_anchor_shot_id": "SQ07_SH007",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "rescue_and_damage_control",
+      "historical_time": "08:30",
+      "runtime_seconds": 610,
+      "accuracy": "RECONSTRUCTED",
+      "location": "battleship_row_and_docks",
+      "beats": [
+        "rescue boats and damage-control teams respond",
+        "player viewpoint observes localized rescue work"
+      ],
+      "editorial_anchor_shot_id": "SQ07_SH010",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "second_wave_arrival",
+      "historical_time": "08:54",
+      "runtime_seconds": 766,
+      "accuracy": "APPROXIMATE",
+      "location": "oahu_approach",
+      "beats": [
+        "second wave reaches Oahu",
+        "organized antiaircraft response continues"
+      ],
+      "editorial_anchor_shot_id": "SQ09_SH004",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "nevada_sortie",
+      "historical_time": "09:00-09:10",
+      "runtime_seconds": 798,
+      "accuracy": "APPROXIMATE",
+      "location": "uss_nevada_and_channel",
+      "beats": [
+        "USS Nevada attempts to leave its berth",
+        "attacks force the ship to beach to avoid blocking the channel"
+      ],
+      "editorial_anchor_shot_id": "SQ09_SH007",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "continued_attacks",
+      "historical_time": "09:10-09:30",
+      "runtime_seconds": 864,
+      "accuracy": "APPROXIMATE",
+      "location": "harbor_and_airfields",
+      "beats": [
+        "second-wave attacks continue",
+        "local defenses fire",
+        "damage and rescue activity persist"
+      ],
+      "editorial_anchor_shot_id": "SQ10_SH006",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "japanese_withdrawal",
+      "historical_time": "09:30-09:45",
+      "runtime_seconds": 974,
+      "accuracy": "APPROXIMATE",
+      "location": "harbor_skyline",
+      "beats": [
+        "attacking aircraft withdraw",
+        "historical attack sequence ends at 09:45"
+      ],
+      "editorial_anchor_shot_id": "SQ11_SH006",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    },
+    {
+      "id": "aftermath",
+      "historical_time": "09:45",
+      "runtime_seconds": 1016,
+      "accuracy": "DOCUMENTED",
+      "location": "pearl_harbor",
+      "beats": [
+        "major historical outcomes remain fixed",
+        "local character survival and rescue outcomes may vary"
+      ],
+      "editorial_anchor_shot_id": "SQ11_SH009",
+      "time_mapping_note": "Editorial anchor selected by nearest listed HST shot; HST remains reference metadata, not playback clock."
+    }
+  ],
+  "runtime_model": "The supplied 19:16 editorial cut schedule drives playback. Historical HST labels remain separate, uneven reference anchors.",
+  "sequence_count": 12,
+  "shot_count": 104
+}

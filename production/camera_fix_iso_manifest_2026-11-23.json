@@ -1,0 +1,40 @@
+{
+  "candidate_iso": "out/ph_full_attack_oahu_camera_only.iso",
+  "iso_bytes": 93005824,
+  "iso_sha256": "89640f503d496009632b499e57972f515378431f24c63c6d9aa9fa5cb46657e4",
+  "base_iso": "out/ph_full_attack_oahu.iso",
+  "base_iso_sha256": "4f0784006d976e3142210c423b12b2cd45d00ccc328ffcdc63e261899428ffea",
+  "iso_delta": {
+    "path": "/xash3d/dod/cine/SQ01_SH007.cam",
+    "payload_offset": 301056,
+    "extent_bytes": 215,
+    "source_rail_bytes": 203,
+    "padding_bytes": 12,
+    "all_other_iso_bytes_identical": true
+  },
+  "dol": {
+    "path": "out/dodgc.dol",
+    "sha256": "409f13de786644cd39f6006a037279abc28f6446480807955511ab4676d6f658"
+  },
+  "bsp": {
+    "path": "out/ph_full_attack_oahu.bsp",
+    "sha256": "9cd81fb41df2a3014a1a3553806a1684c4c89a8d7c89c4a81ad0496383bceb6d",
+    "embedded_byte_identical": true
+  },
+  "film_files": {
+    "camera_paths": 104,
+    "cast_files": 104,
+    "startup": "listenserver ph_full_attack",
+    "cine_fps": 0,
+    "cine_capture": 0,
+    "dumpframes_command_present": false
+  },
+  "static_assets_verified": [
+    "xash3d/dod/maps/ph_oahu_vista.wad",
+    "xash3d/dod/media/wd_ph_full_attack.gcd",
+    "xash3d/dod/media/wt_ph_full_attack.gct"
+  ],
+  "packaging_note": "The engine world-display-list cache was read-only during packaging; existing prebaked map display-list assets were carried through from the prior candidate.",
+  "runtime_visual_verified": false,
+  "fps_target_verified": false
+}

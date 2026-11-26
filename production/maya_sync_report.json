@@ -1,0 +1,29 @@
+{
+  "scene": "/home/tim/Desktop/dodpt-gc/pearl-harbor/maps/ph_full_attack.ma",
+  "map": "/home/tim/Desktop/dodpt-gc/pearl-harbor/maps/ph_full_attack.map",
+  "fps": "ntsc",
+  "train_count": 9,
+  "relays": 18,
+  "film_effects": {
+    "water": 8,
+    "dirt": 2,
+    "explosion": 31,
+    "smoke": 2,
+    "tracer": 1
+  },
+  "aircraft_detail_parts": {
+    "tailplanes": 9,
+    "fins": 9,
+    "canopies": 9
+  },
+  "camera_count": 104,
+  "actor_count": 268,
+  "film_camera_files": 104,
+  "film_cast_files": 104,
+  "actor_priority_counts": {
+    "0": 30,
+    "1": 30,
+    "2": 104,
+    "3": 104
+  }
+}

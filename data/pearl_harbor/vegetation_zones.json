@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "seed": 1941,
+  "source": "user-supplied 1941 Pearl Harbor chart",
+  "confidence": "visual inference; no period vegetation survey supplied",
+  "asset": "Hawaiian_Coconut_Palm_Tree",
+  "estimated_height_m": 13.5,
+  "target_count": 10,
+  "zones": [
+    {
+      "id": "pearl_city_residential_yards",
+      "chart_bounds_px": [1830, 385, 2020, 660],
+      "profile": "sparse residential landscaping",
+      "grid_step_px": 10,
+      "minimum_spacing_px": 28,
+      "building_exclusion_radius_px": 10,
+      "road_exclusions": [
+        {"axis": "y", "value": 455, "buffer_px": 7},
+        {"axis": "y", "value": 500, "buffer_px": 7},
+        {"axis": "y", "value": 542, "buffer_px": 7},
+        {"axis": "y", "value": 615, "buffer_px": 7},
+        {"axis": "x", "value": 1870, "buffer_px": 7},
+        {"axis": "x", "value": 1910, "buffer_px": 7},
+        {"axis": "x", "value": 1950, "buffer_px": 7}
+      ]
+    }
+  ]
+}

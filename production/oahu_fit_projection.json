@@ -1,0 +1,38 @@
+{
+  "scope": "offline camera-frustum projection only; no occlusion or render proof",
+  "aspect_ratio": 1.3333333333333333,
+  "camera_file": "/home/tim/Desktop/dodpt-gc/pearl-harbor/film/cine/SQ01_SH007.cam",
+  "camera_sha256": "15abcdeda94b7a5ed6c4636da70010cc50d228d741a4f560a3744468e75c2faa",
+  "mesh_file": "/home/tim/Desktop/dodpt-gc/pearl-harbor/assets/pearl_harbor/vista/goldsrc_src/oahu_vista_maya.obj",
+  "mesh_sha256": "16daefb920190291e20940d2e36f9e7edfe5b64544a9a8e98c7ffc754f24742c",
+  "shot": "SQ01_SH007",
+  "keys": [
+    {
+      "time_seconds": 0.0,
+      "in_front_vertices": 6144,
+      "in_frame_vertices": 6144,
+      "total_vertices": 6144,
+      "ndc_bounds": {
+        "min_x": -0.464321,
+        "max_x": 0.440686,
+        "min_y": -0.004741,
+        "max_y": 0.09401
+      },
+      "all_vertices_in_frame": true
+    },
+    {
+      "time_seconds": 14.0,
+      "in_front_vertices": 6144,
+      "in_frame_vertices": 6144,
+      "total_vertices": 6144,
+      "ndc_bounds": {
+        "min_x": -0.464321,
+        "max_x": 0.440686,
+        "min_y": -0.004741,
+        "max_y": 0.09401
+      },
+      "all_vertices_in_frame": true
+    }
+  ],
+  "all_keys_inside_frustum": true
+}

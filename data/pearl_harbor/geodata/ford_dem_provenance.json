@@ -1,0 +1,87 @@
+{
+  "dataset": "USGS 10 m Oahu DEM via PacIOOS",
+  "source_metadata": "https://www.pacioos.hawaii.edu/metadata/usgs_dem_10m_oahu.html",
+  "source_service": "https://pae-paha.pacioos.hawaii.edu/thredds/dem.html?dataset=usgs_dem_10m_oahu",
+  "subset_file": "data/pearl_harbor/geodata/usgs_dem_10m_oahu_ford.nc",
+  "units": "meters above DEM vertical reference (converted to local game units)",
+  "crs": "EPSG:4326",
+  "subset_bbox_lon_lat": [
+    -158.01998148972095,
+    21.32998359951623,
+    -157.9199758033031,
+    21.399987580008723
+  ],
+  "subset_grid_shape_lat_lon": [
+    757,
+    1081
+  ],
+  "historical_mask": "user-supplied 1941 chart-traced Ford Island shoreline CSV",
+  "chart_georeferencing": "least-squares affine fitted to minute ticks visible on supplied chart; approximate visual controls, no surveyed tie points",
+  "sampling": "nine interior samples per shoreline cross-section; median; nearest valid DEM land sample within 120 m only for water/no-data pixels",
+  "warning": "DEM is modern and does not represent 1941 grading, shoreline, or vertical datum; it informs lowland relief only inside the historical chart land mask",
+  "chart_to_geographic_affine": {
+    "longitude_degrees_per_chart_pixel": 3.300585035276984e-05,
+    "longitude_intercept": -158.03668021774638,
+    "latitude_degrees_per_chart_pixel": -3.0357119159153567e-05,
+    "latitude_intercept": 21.39541425026209,
+    "longitude_controls_px_deg": [
+      [
+        90,
+        -158.03333333333333
+      ],
+      [
+        610,
+        -158.01666666666668
+      ],
+      [
+        1120,
+        -158
+      ],
+      [
+        1627,
+        -157.98333333333332
+      ],
+      [
+        2106,
+        -157.96666666666667
+      ],
+      [
+        2642,
+        -157.95
+      ],
+      [
+        3119,
+        -157.93333333333334
+      ]
+    ],
+    "latitude_controls_px_deg": [
+      [
+        400,
+        21.383333333333333
+      ],
+      [
+        950,
+        21.366666666666667
+      ],
+      [
+        1490,
+        21.35
+      ],
+      [
+        2040,
+        21.333333333333332
+      ],
+      [
+        2600,
+        21.316666666666666
+      ]
+    ]
+  },
+  "interpolated_sections": 5,
+  "sample_summary_m": {
+    "minimum": 0.749392032623291,
+    "median": 4.0,
+    "maximum": 5.0
+  },
+  "cross_sections": 44
+}

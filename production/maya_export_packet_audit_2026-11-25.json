@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-25",
+  "timeline_shots": 104,
+  "timeline_sequences": 12,
+  "camera_files": 104,
+  "actor_files": 104,
+  "missing_cameras": [],
+  "missing_actors": [],
+  "extra_cameras": [],
+  "extra_actors": [],
+  "camera_duration_mismatches": [],
+  "actor_duration_mismatches": [],
+  "actor_records": 266,
+  "fx_records": 464,
+  "all_shot_files_present": true
+}

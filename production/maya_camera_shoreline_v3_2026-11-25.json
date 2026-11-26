@@ -1,0 +1,27 @@
+{
+  "source_scene": "/home/tim/Desktop/dodpt-gc/pearl-harbor/maps/ph_full_attack_water_shoreline_20261125.ma",
+  "review_scene": "/home/tim/Desktop/dodpt-gc/pearl-harbor/maps/ph_full_attack_camera_shoreline_v3_20261125.ma",
+  "shot": "SQ01_SH007",
+  "source_camera_key_z": 2000.0,
+  "review_camera_key_z": 1000.0,
+  "review_camera_rotate_x": 80.6,
+  "lookdev_probe_hidden": "|PH_LOOKDEV_LIGHTS|transform1",
+  "oahu_bbox": [
+    -1438.0000000000002,
+    1106.7110893554684,
+    9.685711457252502,
+    1561.98125,
+    3773.3610893554687,
+    131.23446115112307
+  ],
+  "water_bbox": [
+    -3800.0,
+    -3800.0,
+    -330.0,
+    3800.0,
+    3896.0,
+    10.0
+  ],
+  "frame": 2071,
+  "saved": true
+}

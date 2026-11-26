@@ -1,0 +1,37 @@
+{
+  "source_scene": "/home/tim/Desktop/dodpt-gc/pearl-harbor/maps/ph_full_attack.ma",
+  "review_scene": "/home/tim/Desktop/dodpt-gc/pearl-harbor/maps/ph_full_attack_water_shoreline_20261125.ma",
+  "water_transform": "water_sheet",
+  "water_shape": "water_sheetShape",
+  "vista_shape": "PH_OahuVista:MeshShape",
+  "vista_world_bounds": [
+    -1438.0,
+    1106.711,
+    9.686,
+    1561.981,
+    3773.361,
+    131.234
+  ],
+  "water_xy_before": [
+    -3800.0,
+    -3800.0,
+    3800.0,
+    3800.0
+  ],
+  "water_xy_after": [
+    -3800.0,
+    -3800.0,
+    3800.0,
+    3896.0
+  ],
+  "water_z_levels_preserved": [
+    -330.0,
+    10.0
+  ],
+  "water_top_z": 10.0,
+  "shore_margin": 128.0,
+  "inner_sky_shell_edge": 3896.0,
+  "shading_groups": [
+    "phmat__K_water1SG"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "scene": "maps/ph_full_attack.ma",
+  "audit_method": "Offline Maya ASCII parse of shot transforms, identity sequence-parent transforms, target transforms, and endpoint animation-curve values",
+  "scope": "Shot start and end keys only; intermediate animation playback is not covered by this audit.",
+  "maya_cameras": 104,
+  "target_locators": 104,
+  "endpoint_samples": 208,
+  "minimum_camera_forward_dot_target": 0.9999999999999999,
+  "endpoints_below_0_999": 0,
+  "runtime_verified": false
+}
