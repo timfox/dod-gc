@@ -6,23 +6,23 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 3,Launch,SQ01_SH005,846.316,39.834,14.0,2.845,False,push-pull rail
 3,Launch,SQ01_SH006,886.15,29.639,8.0,3.705,False,push-pull rail
 3,Launch,SQ01_SH007,915.789,44.211,14.0,3.158,False,push-pull rail
-4,Opana Point and the harbor at dawn,SQ03_SH001,960,19.672,8.0,2.459,True,
+4,Opana Point and the harbor at dawn,SQ03_SH001,960,19.672,8.0,2.459,True,push-pull rail
 4,Opana Point and the harbor at dawn,SQ03_SH002,979.672,28.478,10.0,2.848,False,push-pull rail
-4,Opana Point and the harbor at dawn,SQ03_SH003,1008.15,18.0,8.0,2.25,False,
+4,Opana Point and the harbor at dawn,SQ03_SH003,1008.15,18.0,8.0,2.25,False,push-pull rail
 4,Opana Point and the harbor at dawn,SQ03_SH004,1026.15,18.0,10.0,1.8,False,
 4,Opana Point and the harbor at dawn,SQ03_SH005,1044.15,43.719,16.0,2.732,False,push-pull rail
-4,Opana Point and the harbor at dawn,SQ03_SH006,1087.869,22.281,10.0,2.228,False,
+4,Opana Point and the harbor at dawn,SQ03_SH006,1087.869,22.281,10.0,2.228,False,push-pull rail
 4,Opana Point and the harbor at dawn,SQ02_SH001,1110.15,26.899,10.0,2.69,False,push-pull rail
 4,Opana Point and the harbor at dawn,SQ02_SH002,1137.049,17.101,10.0,1.71,False,
 4,Opana Point and the harbor at dawn,SQ02_SH003,1154.15,30.0,10.0,3.0,False,push-pull rail
 4,Opana Point and the harbor at dawn,SQ02_SH004,1184.15,31.588,12.0,2.632,False,push-pull rail
-4,Opana Point and the harbor at dawn,SQ02_SH005,1215.738,24.59,10.0,2.459,False,
-4,Opana Point and the harbor at dawn,SQ02_SH006,1240.328,19.672,8.0,2.459,False,
+4,Opana Point and the harbor at dawn,SQ02_SH005,1215.738,24.59,10.0,2.459,False,push-pull rail
+4,Opana Point and the harbor at dawn,SQ02_SH006,1240.328,19.672,8.0,2.459,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ04_SH001,1260,52.15,14.0,3.725,True,push-pull rail
-5,First wave: airfields and Battleship Row,SQ04_SH002,1312.15,20.4,8.0,2.55,False,
-5,First wave: airfields and Battleship Row,SQ04_SH003,1332.55,29.6,12.0,2.467,False,
+5,First wave: airfields and Battleship Row,SQ04_SH002,1312.15,20.4,8.0,2.55,False,push-pull rail
+5,First wave: airfields and Battleship Row,SQ04_SH003,1332.55,29.6,12.0,2.467,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ04_SH004,1362.15,43.1,12.0,3.592,False,push-pull rail
-5,First wave: airfields and Battleship Row,SQ04_SH005,1405.25,21.0,10.0,2.1,False,
+5,First wave: airfields and Battleship Row,SQ04_SH005,1405.25,21.0,10.0,2.1,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ04_SH006,1426.25,42.171,10.0,4.217,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ04_SH007,1468.421,41.729,12.0,3.477,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ05_SH001,1510.15,31.6,10.0,3.16,False,push-pull rail
@@ -30,40 +30,40 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 5,First wave: airfields and Battleship Row,SQ05_SH003,1568.75,17.8,10.0,1.78,False,
 5,First wave: airfields and Battleship Row,SQ05_SH004,1586.55,35.7,12.0,2.975,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ05_SH005,1622.25,50.7,10.0,5.07,False,push-pull rail
-5,First wave: airfields and Battleship Row,SQ05_SH006,1672.95,22.8,10.0,2.28,False,
+5,First wave: airfields and Battleship Row,SQ05_SH006,1672.95,22.8,10.0,2.28,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ05_SH007,1695.75,40.8,10.0,4.08,False,push-pull rail
-5,First wave: airfields and Battleship Row,SQ05_SH008,1736.55,28.713,12.0,2.393,False,
+5,First wave: airfields and Battleship Row,SQ05_SH008,1736.55,28.713,12.0,2.393,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ05_SH009,1765.263,40.487,10.0,4.049,False,push-pull rail
 5,First wave: airfields and Battleship Row,SQ05_SH010,1805.75,16.4,10.0,1.64,False,
 5,First wave: airfields and Battleship Row,SQ05_SH011,1822.15,37.85,10.0,3.785,False,push-pull rail
-6,Arizona,SQ06_SH001,1860,28.125,12.0,2.344,True,
-6,Arizona,SQ06_SH002,1888.125,23.438,10.0,2.344,False,
+6,Arizona,SQ06_SH001,1860,28.125,12.0,2.344,True,push-pull rail
+6,Arizona,SQ06_SH002,1888.125,23.438,10.0,2.344,False,push-pull rail
 6,Arizona,SQ06_SH003,1911.562,16.588,10.0,1.659,False,
 6,Arizona,SQ06_SH004,1928.15,36.4,12.0,3.033,False,push-pull rail
-6,Arizona,SQ06_SH005,1964.55,25.6,12.0,2.133,False,
+6,Arizona,SQ06_SH005,1964.55,25.6,12.0,2.133,False,push-pull rail
 6,Arizona,SQ06_SH006,1990.15,30.0,10.0,3.0,False,push-pull rail
 6,Arizona,SQ06_SH007,2020.15,24.4,14.0,1.743,False,
 6,Arizona,SQ06_SH008,2044.55,26.388,10.0,2.639,False,push-pull rail
-6,Arizona,SQ06_SH009,2070.938,29.213,12.0,2.434,False,
-6,Arizona,SQ06_SH010,2100.15,22.35,10.0,2.235,False,
-6,Arizona,SQ06_SH011,2122.5,37.5,16.0,2.344,False,
+6,Arizona,SQ06_SH009,2070.938,29.213,12.0,2.434,False,push-pull rail
+6,Arizona,SQ06_SH010,2100.15,22.35,10.0,2.235,False,push-pull rail
+6,Arizona,SQ06_SH011,2122.5,37.5,16.0,2.344,False,push-pull rail
 7,People in the fire,SQ07_SH001,2160,18.15,10.0,1.815,True,
-7,People in the fire,SQ07_SH002,2178.15,28.0,12.0,2.333,False,
+7,People in the fire,SQ07_SH002,2178.15,28.0,12.0,2.333,False,push-pull rail
 7,People in the fire,SQ07_SH003,2206.15,14.941,10.0,1.494,False,
 7,People in the fire,SQ07_SH004,2221.091,15.459,10.0,1.546,False,
-7,People in the fire,SQ07_SH005,2236.55,22.723,10.0,2.272,False,
+7,People in the fire,SQ07_SH005,2236.55,22.723,10.0,2.272,False,push-pull rail
 7,People in the fire,SQ07_SH006,2259.273,16.877,10.0,1.688,False,
 7,People in the fire,SQ07_SH007,2276.15,24.0,12.0,2.0,False,
-7,People in the fire,SQ07_SH008,2300.15,22.1,10.0,2.21,False,
+7,People in the fire,SQ07_SH008,2300.15,22.1,10.0,2.21,False,push-pull rail
 7,People in the fire,SQ07_SH009,2322.25,17.205,10.0,1.72,False,
-7,People in the fire,SQ07_SH010,2339.455,40.695,16.0,2.543,False,
+7,People in the fire,SQ07_SH010,2339.455,40.695,16.0,2.543,False,push-pull rail
 7,People in the fire,SQ08_SH001,2380.15,20.0,16.0,1.25,False,
 7,People in the fire,SQ08_SH002,2400.15,22.6,14.0,1.614,False,
-7,People in the fire,SQ08_SH003,2422.75,24.5,10.0,2.45,False,
+7,People in the fire,SQ08_SH003,2422.75,24.5,10.0,2.45,False,push-pull rail
 7,People in the fire,SQ08_SH004,2447.25,18.205,10.0,1.82,False,
 7,People in the fire,SQ08_SH005,2465.455,15.273,8.0,1.909,False,
 7,People in the fire,SQ08_SH006,2480.727,19.091,10.0,1.909,False,
-7,People in the fire,SQ08_SH007,2499.818,20.332,10.0,2.033,False,
+7,People in the fire,SQ08_SH007,2499.818,20.332,10.0,2.033,False,push-pull rail
 7,People in the fire,SQ08_SH008,2520.15,21.668,12.0,1.806,False,
 7,People in the fire,SQ08_SH009,2541.818,19.091,10.0,1.909,False,
 7,People in the fire,SQ08_SH010,2560.909,19.091,10.0,1.909,False,

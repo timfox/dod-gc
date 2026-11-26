@@ -76,3 +76,7 @@ __pycache__/
 /tests/test_film.py
 /tests/test_film_voice.py
 /out/film/
+
+# Radio-play beds are regenerated; do not commit 32 kHz PCM or MP3 binaries
+film-long/audio/*.wav
+film-long/audio/*.mp3

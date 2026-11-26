@@ -1,4 +1,5 @@
 cam 1
 # Exported from Maya in GoldSrc units; camera time is seconds from this shot start.
 key 0.000 -1670.3 2671.7 269.0 11.31 -55.00 0.00 73.7 linear
-key 25.600 -1670.3 2671.7 269.0 11.31 -55.00 0.00 73.7 smooth
+key 14.080 -1670.3 2671.7 269.0 11.31 -55.00 0.00 73.7 smooth
+key 25.600 -1670.30 2671.70 269.00 11.31 -55.00 0.00 73.70 smooth

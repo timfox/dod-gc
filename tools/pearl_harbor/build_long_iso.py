@@ -23,6 +23,7 @@ def extract_dol(iso: Path, out: Path):
         end = max(o + s for o, s in zip(offs, sizes) if s)
         f.seek(off); out.write_bytes(f.read(end))
 
+START = None
 def patch_cfg(text: str, chain: str) -> str:
     """Replace the old SQ alias block with the long chain; keep everything else."""
     new_alias = [l for l in chain.splitlines() if l.startswith('alias ')]
@@ -34,7 +35,30 @@ def patch_cfg(text: str, chain: str) -> str:
             continue
         out.append(l)
     assert done, 'no alias block found'
+    if START:
+        out = [('cine_onend ' + START if l.strip() == 'cine_onend SQ01_SH001' else (START if l.strip() == 'SQ01_SH001' else l)) for l in out]
     return '\n'.join(out) + '\n'
+
+def stage_baked_aircraft(bsp: Path, assignments: dict) -> int:
+    """Point the placeholder aircraft cards of chosen shots at the already-baked Meshy sprites
+    (sprites/ph_aircraft_<kate|val|zero>_8dir.spr). Same method as stage_mesh_aircraft_entities.py:
+    the edited entity lump is appended and the lump header repointed."""
+    data = bytearray(bsp.read_bytes())
+    version, off, size = struct.unpack_from('<iii', data)
+    assert version == 30
+    ents = data[off:off + size].decode('latin-1'); n = 0
+    def rep(m):
+        nonlocal n
+        b = m.group(0); sm = re.search(r'"shot"\s+"([^"]+)"', b)
+        if 'sprites/ph_aircraft_imposter' not in b or not sm or sm.group(1) not in assignments: return b
+        n += 1
+        return re.sub(r'"model"\s+"sprites/ph_aircraft_imposter(?:_light)?\.spr"',
+                      f'"model" "sprites/ph_aircraft_{assignments[sm.group(1)]}_8dir.spr"', b)
+    payload = re.sub(r'\{[^{}]*\}', rep, ents, flags=re.S).encode('latin-1')
+    if not payload.endswith(b'\0'): payload += b'\0'
+    data.extend(b'\0' * (-len(data) % 4)); struct.pack_into('<ii', data, 4, len(data), len(payload)); data.extend(payload)
+    bsp.write_bytes(data)
+    return n
 
 def main():
     ap = argparse.ArgumentParser()
@@ -42,6 +66,9 @@ def main():
     ap.add_argument('--film', type=Path, default=HERE / 'film-long')
     ap.add_argument('--work', type=Path, default=Path('/dev/shm/ph-long-claude/build'))
     ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--baked-aircraft', action='append', default=[], metavar='SHOT:kate|val|zero',
+                    help='use the already-baked Meshy aircraft sprite in this shot (repeatable)')
+    ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
     a = ap.parse_args()
     if a.work.exists(): shutil.rmtree(a.work)
     a.work.mkdir(parents=True)
@@ -53,9 +80,41 @@ def main():
     cine = dod / 'cine'
     for p in cine.glob('SQ*_SH*.*'): p.unlink()
     for p in (a.film / 'cine').iterdir(): shutil.copy2(p, cine / p.name)
-    # audio
-    for p in (a.film / 'audio').glob('*.wav'): shutil.copy2(p, dod / 'media' / p.name)
+    # Stage 1 look: z=0 packed water and tonemapped Kloppenheim CMPR sky.
+    # These overlay the v29 base without modifying that ISO.
+    stage1 = a.film / 'stage1-media'
+    if stage1.is_dir():
+        for name in ('gw_ph_full_attack.gcw',
+                     'sky_ph_kloppenheimrt.cmp', 'sky_ph_kloppenheimbk.cmp',
+                     'sky_ph_kloppenheimlf.cmp', 'sky_ph_kloppenheimft.cmp',
+                     'sky_ph_kloppenheimup.cmp', 'sky_ph_kloppenheimdn.cmp'):
+            src = stage1 / name
+            if src.is_file():
+                shutil.copy2(src, dod / 'media' / name)
+                print('stage1', name)
+    # audio: stream MP3 from disc (prefer .mp3; never stage the 32 kHz PCM masters)
+    media = dod / 'media'
+    mp3s = list((a.film / 'audio').glob('*.mp3'))
+    if mp3s:
+        for pth in mp3s:
+            shutil.copy2(pth, media / pth.name)
+        print('staged mp3 beds:', len(mp3s))
+    else:
+        for pth in (a.film / 'audio').glob('*.wav'):
+            shutil.copy2(pth, media / pth.name)
+        print('WARNING: no mp3 beds; staged wav (still streamed, but large)')
     chain = (a.film / 'film-ph_long.cfg').read_text()
+    if a.baked_aircraft:
+        n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
+        print('baked aircraft cards staged:', n)
+    global START; START = a.start
+    if a.start:  # make the named shot start its segment audio too, then kick it off
+        seg_audio = None
+        for l in chain.splitlines():
+            m2 = re.search(r'mp3 playfile (\S+);', l)
+            if m2: seg_audio = m2.group(1)
+            if l.startswith(f'alias {a.start} '): break
+        chain = '\n'.join((l.replace('"film_cast', f'"mp3 playfile {seg_audio}; film_cast', 1) if l.startswith(f'alias {a.start} ') and 'mp3' not in l else l) for l in chain.splitlines())
     # loose listenserver.cfg and the copy inside the bootstrap pk3 (which is searched first)
     (dod / 'listenserver.cfg').write_text(patch_cfg((dod / 'listenserver.cfg').read_text(), chain))
     pk3 = dod / 'gamecube-bootstrap.pk3'; tmp = a.work / 'bootstrap.pk3'

@@ -32,7 +32,10 @@ SEGMENTS = [
 ]
 MAX_CAM_KEYS = 64
 SNAP_FRACTION = 0.35
-PUSH_PULL_STRETCH = 2.6   # above this, a two-key rail gets a return leg instead of a slow crawl          # a cut may move by up to 35% of the shorter neighbouring shot
+# A cut may move by up to SNAP_FRACTION of the shorter neighbouring shot.
+# Motion cap: above this stretch, a two-key rail gets a return leg instead of a slow crawl.
+# Duration itself is never shortened (the 41:00 mix would break); see PEARL_HARBOR_STAGES.md.
+PUSH_PULL_STRETCH = 2.0
 CAMERA_FIXES = {
     # SQ09_SH007: v29 capture showed the camera behind a ship wall. Lift it and look down
     # over the hull at the same deck crew and explosions (target ~1990,-2190,90).
@@ -128,8 +131,8 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
              '// tools/pearl_harbor/retime_to_radioplay.py. Each segment\'s first shot starts its audio.',
              'cine_fps 0', 'cine_hud 0', 'cine_viewmodel 0', 'cine_stamp 0', 'cine_capture 0', 'dod_bots 0']
     for i, r in enumerate(rows):
-        nxt = rows[i + 1]['shot'] if i + 1 < len(rows) else 'film_cast_clear'
-        music = f"mp3 playfile media/ph_e2s{r['segment']}.wav; " if r['first_in_segment'] and audio else ''
+        nxt = rows[i + 1]['shot'] if i + 1 < len(rows) else r['shot']  # hold last aftermath frame; do not drop to spawn
+        music = f"mp3 playfile media/ph_e2s{r['segment']}.mp3; " if r['first_in_segment'] else ''
         lines.append(f'alias {r["shot"]} "{music}film_cast {r["shot"]}; cine_onend {nxt}; cine_play {r["shot"]}"')
     (out / 'film-ph_long.cfg').write_text('\n'.join(lines) + '\n')
     if audio:

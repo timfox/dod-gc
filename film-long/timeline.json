@@ -84,7 +84,8 @@
   "duration": 19.672,
   "source_duration": 8.0,
   "stretch": 2.459,
-  "first_in_segment": true
+  "first_in_segment": true,
+  "note": "push-pull rail"
  },
  {
   "segment": 4,
@@ -105,7 +106,8 @@
   "duration": 18.0,
   "source_duration": 8.0,
   "stretch": 2.25,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 4,
@@ -136,7 +138,8 @@
   "duration": 22.281,
   "source_duration": 10.0,
   "stretch": 2.228,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 4,
@@ -189,7 +192,8 @@
   "duration": 24.59,
   "source_duration": 10.0,
   "stretch": 2.459,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 4,
@@ -199,7 +203,8 @@
   "duration": 19.672,
   "source_duration": 8.0,
   "stretch": 2.459,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 5,
@@ -220,7 +225,8 @@
   "duration": 20.4,
   "source_duration": 8.0,
   "stretch": 2.55,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 5,
@@ -230,7 +236,8 @@
   "duration": 29.6,
   "source_duration": 12.0,
   "stretch": 2.467,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 5,
@@ -251,7 +258,8 @@
   "duration": 21.0,
   "source_duration": 10.0,
   "stretch": 2.1,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 5,
@@ -337,7 +345,8 @@
   "duration": 22.8,
   "source_duration": 10.0,
   "stretch": 2.28,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 5,
@@ -358,7 +367,8 @@
   "duration": 28.713,
   "source_duration": 12.0,
   "stretch": 2.393,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 5,
@@ -400,7 +410,8 @@
   "duration": 28.125,
   "source_duration": 12.0,
   "stretch": 2.344,
-  "first_in_segment": true
+  "first_in_segment": true,
+  "note": "push-pull rail"
  },
  {
   "segment": 6,
@@ -410,7 +421,8 @@
   "duration": 23.438,
   "source_duration": 10.0,
   "stretch": 2.344,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 6,
@@ -441,7 +453,8 @@
   "duration": 25.6,
   "source_duration": 12.0,
   "stretch": 2.133,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 6,
@@ -483,7 +496,8 @@
   "duration": 29.213,
   "source_duration": 12.0,
   "stretch": 2.434,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 6,
@@ -493,7 +507,8 @@
   "duration": 22.35,
   "source_duration": 10.0,
   "stretch": 2.235,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 6,
@@ -503,7 +518,8 @@
   "duration": 37.5,
   "source_duration": 16.0,
   "stretch": 2.344,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 7,
@@ -523,7 +539,8 @@
   "duration": 28.0,
   "source_duration": 12.0,
   "stretch": 2.333,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 7,
@@ -553,7 +570,8 @@
   "duration": 22.723,
   "source_duration": 10.0,
   "stretch": 2.272,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 7,
@@ -583,7 +601,8 @@
   "duration": 22.1,
   "source_duration": 10.0,
   "stretch": 2.21,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 7,
@@ -603,7 +622,8 @@
   "duration": 40.695,
   "source_duration": 16.0,
   "stretch": 2.543,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 7,
@@ -633,7 +653,8 @@
   "duration": 24.5,
   "source_duration": 10.0,
   "stretch": 2.45,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 7,
@@ -673,7 +694,8 @@
   "duration": 20.332,
   "source_duration": 10.0,
   "stretch": 2.033,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "push-pull rail"
  },
  {
   "segment": 7,
