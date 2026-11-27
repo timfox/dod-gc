@@ -44,10 +44,11 @@ AUDIO_RATE = 32000                      # segment beds: 32 kHz mono 16-bit PCM
 SILENCE = 'media/ph_e2s_silence.wav'    # loop target after a bed ends (1 s of silence)
 SEG_START = {seg: a for seg, a, b, *_ in SEGMENTS}
 CAMERA_FIXES = {
-    # SQ09_SH007: v29 capture showed the camera behind a ship wall. Lift it and look down
-    # over the hull at the same deck crew and explosions (target ~1990,-2190,90).
-    'SQ09_SH007': ['key 0.000 2196.0 -2536.0 430.0 34.00 121.00 0.00 34.0 linear',
-                   'key 12.000 2224.0 -2508.0 452.0 36.00 125.00 0.00 34.0 smooth'],
+    # SQ09_SH007: v29 capture showed the camera behind a ship wall; the first lift (26 Nov) still
+    # framed a grey block. Now from the south of the deck crew and explosions (centre ~2010,-2190,90), so the
+    # 115-unit grey block (x 2020-2140, y -2140..-2060) sits behind them; rays to the centre are clear.
+    'SQ09_SH007': ['key 0.000 2030.0 -2545.0 255.0 25.00 93.00 0.00 42.0 linear',
+                   'key 12.000 2000.0 -2490.0 240.0 27.00 90.00 0.00 42.0 smooth'],
 }
 
 def read_shots(cine: Path):
