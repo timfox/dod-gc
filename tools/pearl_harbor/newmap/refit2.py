@@ -33,7 +33,8 @@ def chart(px, py):
 # subjects on the chart map (world units)
 # the fleet renderer's berths (ref/gx/fleet_berths.h, Codex's fleet build): where each ship is drawn
 BERTHS = [(750.0, -306.0), (1540.0, 320.0), (696.0, -582.0), (1536.0, 588.0), (1390.0, -300.0), (732.0, -84.0),
-          (999.0, 138.0), (1050.0, 90.0), (1188.0, 288.0), (1242.0, 240.0), (1413.0, 390.0)]
+          (999.0, 138.0), (1050.0, 90.0), (1188.0, 288.0), (1242.0, 240.0), (1413.0, 390.0),
+          (690.0, -870.0)]   # 11: Pennsylvania in Dry Dock No. 1 (engine NM11, the Arizona's views)
 SUBJECTS = {
     'Arizona': (1540.0, 320.0), 'Oklahoma': (1050.0, 90.0), 'West Virginia': (1242.0, 240.0),
     'California': (732.0, -84.0), 'Nevada': (1536.0, 588.0), 'Maryland': (999.0, 138.0),
@@ -73,10 +74,10 @@ PLAN = {
     'SQ12_SH010': ('Arizona', 'rescue'),
     # Navy Yard, dry dock, Nevada
     'SQ08_SH008': ('Nevada', 'Nevada dock'), 'SQ09_SH007': ('Nevada', 'Nevada dock'),
-    'SQ10_SH001': ('Nevada', 'Nevada dock'), 'SQ10_SH003': ('Navy Yard piers', 'Nevada dock'),
+    'SQ10_SH001': ('Nevada', 'Nevada dock'), 'SQ10_SH003': ('Dry Dock', 'Nevada dock'),
     'SQ10_SH004': ('Dry Dock', 'Nevada dock'), 'SQ10_SH006': ('Nevada', 'Nevada dock'),
     'SQ10_SH007': ('Dry Dock', 'Nevada dock'), 'SQ10_SH009': ('Dry Dock', 'Nevada dock'),
-    'SQ10_SH010': ('Navy Yard piers', 'Nevada dock'), 'SQ12_SH005': ('Dry Dock', 'Nevada dock'),
+    'SQ10_SH010': ('Dry Dock', 'Nevada dock'), 'SQ12_SH005': ('Dry Dock', 'Nevada dock'),
     # harbour wides
     'SQ12_SH008': ('Ford Island', 'carrier'),
 }
@@ -94,6 +95,7 @@ MISSING = {
     'SQ07_SH103': 'Wheeler Field (ground spectator)',
 }
 Z_FLOOR = 40.0
+GROUND_104 = dict(cam=(700.0, 140.0, 64.0), centre=(1250.0, 380.0, 380.0), gun=(660.0, 100.0), ground=24.0)
 ORBIT = {}
 # hand framing (contact sheet 27 Nov): camera distance band and height cap per shot
 SHOT_DIST = {
@@ -268,6 +270,16 @@ def main():
         done[shot] = dict(subject=subject, anchor=anchor, v29=av, chart=SUBJECTS[subject], orbit=ORBIT.get(shot, 0))
         print(shot, '->', subject, 'from', anchor)
     record.write_text(json.dumps(done, indent=1))
+    if not sys.argv[3:]:
+        # SQ07_SH104, the ground spectator at the harbour: restaged on Ford Island's east shore,
+        # the fight over Battleship Row (air_spectator.write_ground_shot, as in recut_short.py)
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import air_spectator as spec
+        g = GROUND_104
+        seed = spec.pick_ground_seed(g['cam'], g['centre'], 25.0)
+        info = spec.write_ground_shot(dst_film / 'cine', 'SQ07_SH104', g['cam'], g['centre'], 25.0, seed,
+                                      gun_pos=g['gun'], ground_z=g['ground'], filmgc=True)
+        print('SQ07_SH104 restaged on the harbour', info)
     print('not on the chart map (left as they are):')
     for s, why in MISSING.items():
         print(' ', s, why)

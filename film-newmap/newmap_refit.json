@@ -442,15 +442,15 @@
   "orbit": -30
  },
  "SQ10_SH003": {
-  "subject": "Navy Yard piers",
+  "subject": "Dry Dock",
   "anchor": "Nevada dock",
   "v29": [
    2000.0,
    -2150.0
   ],
   "chart": [
-   1170.0,
-   -630.0
+   690.0,
+   -870.0
   ],
   "orbit": 0
  },
@@ -507,17 +507,17 @@
   "orbit": 15
  },
  "SQ10_SH010": {
-  "subject": "Navy Yard piers",
+  "subject": "Dry Dock",
   "anchor": "Nevada dock",
   "v29": [
    2000.0,
    -2150.0
   ],
   "chart": [
-   1170.0,
-   -630.0
+   690.0,
+   -870.0
   ],
-  "orbit": 30
+  "orbit": 0
  },
  "SQ12_SH005": {
   "subject": "Dry Dock",
