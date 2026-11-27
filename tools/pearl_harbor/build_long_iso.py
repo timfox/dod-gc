@@ -253,7 +253,7 @@ JP_PACK = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/assets/pearl_harbor/sourc
 # the deck crew's FilmGc moves on the Japanese body (its own animation pack)
 JP_MOVES = ['craft_wave1', 'craft_cheer1']
 # Japanese crew variants (the pack's SHENTI body part, 6 one-piece outfits): body value -> outfit
-JP_CARRIER = 'SQ01_'                    # the Launch segment: the carrier deck (Akagi)
+# every Axis stand-in stands on the v29 carrier deck set (-2385 2382 151): Japanese in every shot
 JP_OFFICER, JP_PRIVATE = 2, 3          # Jp3: no helmet, officer's cap; Jp4: helmeted private
 
 
@@ -295,9 +295,6 @@ def japan_crew_cast(cine: Path, moves: bool) -> list:
         lines, cur, n = act.read_text().splitlines(), None, 0
         for i, l in enumerate(lines):
             w = l.split()
-            if w[:1] == ['actor'] and len(w) > 2 and w[2] == 'axis' and not act.stem.startswith(JP_CARRIER):
-                w[2] = 'allies'; lines[i] = ' '.join(w); cur = None    # the deck set at Pearl Harbor: US sailors
-                fixed.append(act.stem); continue
             if w[:1] == ['actor']:
                 cur = w if len(w) > 2 and w[2] == 'axis' else None
                 if cur:
@@ -312,7 +309,6 @@ def japan_crew_cast(cine: Path, moves: bool) -> list:
             act.write_text('\n'.join(lines) + '\n')
         if n:
             done.append(act.stem)
-    print('deck crew recast as US sailors (Pearl Harbor shots):', sorted(set(fixed)))
     return done
 
 
