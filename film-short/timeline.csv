@@ -42,6 +42,8 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 7,People in the fire,SQ07_SH007,,24.000,12.0,,False,aircraft pass short cut
 7,People in the fire,SQ07_SH008,,22.100,10.0,,False,push-pull rail aircraft pass short cut
 7,People in the fire,SQ07_SH102,,30.000,30.000,,False,spectator dogfight short cut
+7,People in the fire,SQ07_SH103,,25.000,25.000,,False,spectator ground_wheeler short cut
+7,People in the fire,SQ07_SH104,,25.000,25.000,,False,spectator ground_harbour short cut
 7,People in the fire,SQ07_SH009,,17.200,10.0,,False,short cut
 7,People in the fire,SQ07_SH010,,6.000,16.0,,False,push-pull rail short cut
 7,People in the fire,SQ08_SH001,,20.000,16.0,,False,aircraft pass short cut

@@ -1,0 +1,31 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+actor crew_01 allies none 3
+key 0.000 1964.37 -2219.17 76.00 0.00 stand
+key 6.000 1968.80 -2209.20 76.00 0.00 stand
+actor crew_02 allies none 2
+key 0.000 1988.37 -2219.17 76.00 0.00 stand
+key 6.000 1992.80 -2209.20 76.00 0.00 stand
+actor crew_03 allies none 1
+key 0.000 2012.37 -2219.17 76.00 0.00 stand
+key 6.000 2016.80 -2209.20 76.00 0.00 stand
+actor crew_04 allies none 0
+key 0.000 2036.37 -2219.17 76.00 0.00 stand
+key 6.000 2040.80 -2209.20 76.00 0.00 stand
+prop PH_CROWD_SQ10_SH001_P01
+pkey 0.000 1875.00 -2198.00 112.00 22.50
+pkey 6.000 1875.00 -2198.00 112.00 22.50
+prop PH_CROWD_SQ10_SH001_P02
+pkey 0.000 1932.00 -2098.00 112.00 67.50
+pkey 6.000 1932.00 -2098.00 112.00 67.50
+prop PH_CROWD_SQ10_SH001_P03
+pkey 0.000 2044.00 -2222.00 112.00 112.50
+pkey 6.000 2044.00 -2222.00 112.00 112.50
+prop PH_CROWD_SQ10_SH001_P04
+pkey 0.000 2126.00 -2120.00 112.00 157.50
+pkey 6.000 2126.00 -2120.00 112.00 157.50
+fx 1.613 smoke 1948.0 -2116.0 133.0 0.85 2
+fx 2.968 smoke 2082.0 -2136.0 133.0 1.10 1
+fx 4.322 smoke 1912.0 -2168.0 133.0 0.95 1
+fx 5.677 smoke 2024.0 -2059.0 133.0 1.25 1
+fx 0.204 smoke 2000.0 -2150.0 20.0 1.00 3

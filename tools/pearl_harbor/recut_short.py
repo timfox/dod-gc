@@ -31,7 +31,13 @@ SQ02_SH003 SQ02_SH006 SQ04_SH002 SQ05_SH007 SQ06_SH009 SQ06_SH010 SQ07_SH006 SQ0
 SQ08_SH006 SQ08_SH009 SQ08_SH010 SQ09_SH001 SQ09_SH003 SQ10_SH005 SQ11_SH003 SQ11_SH008 SQ11_SH009
 SQ12_SH002 SQ12_SH007 SQ12_SH009'''.split())
 # (after shot, new shot, kind, length s): Tim, 27 Nov, "spectating a dog fighting game"
-SPECTATOR = [('SQ07_SH001', 'SQ07_SH101', 'strafe', 12.0), ('SQ07_SH008', 'SQ07_SH102', 'dogfight', 30.0)]
+SPECTATOR = [('SQ07_SH001', 'SQ07_SH101', 'strafe', 12.0), ('SQ07_SH008', 'SQ07_SH102', 'dogfight', 30.0),
+             # ground spectators (Tim, 27 Nov: "see the dog fights as a spectator on the ground too")
+             ('SQ07_SH102', 'SQ07_SH103', 'ground_wheeler', 25.0), ('SQ07_SH103', 'SQ07_SH104', 'ground_harbour', 25.0)]
+GROUND = {   # camera at eye height where the shot casts stand on open ground; fight centre off to one side
+    'ground_wheeler': dict(cam=(2314.0, 430.0, 96.0), centre=(2900.0, 950.0, 380.0), gun=(2250.0, 380.0), ground=36.0),
+    'ground_harbour': dict(cam=(-1736.0, -1500.0, 68.0), centre=(-1150.0, -2000.0, 380.0), gun=(-1800.0, -1560.0), ground=8.0),
+}
 SPEC_CENTRE = (2700.0, 690.0, 650.0)    # over Wheeler in the v29 map (its airfield zone)
 QUIET_MAX = 6.0              # kept quiet shots (an image that holds by itself): 6 s or less
 ACTION_X = 3.0             # action shots: up to this x their source length (capped at the 41-min length)
@@ -175,6 +181,11 @@ def main():
         if kind == 'dogfight':
             seed = spec.pick_seed(SPEC_CENTRE, length)
             info = spec.write_shot(a.out / 'cine', new, SPEC_CENTRE, length, seed, 'chase')
+        elif kind in GROUND:
+            g = GROUND[kind]
+            seed = spec.pick_ground_seed(g['cam'], g['centre'], length)
+            info = spec.write_ground_shot(a.out / 'cine', new, g['cam'], g['centre'], length, seed, gun_pos=g['gun'],
+                                          ground_z=g['ground'])
         else:
             info = spec.write_strafe_shot(a.out / 'cine', new, (1700.0, 150.0, 600.0), (2350.0, 500.0), length)
         print('spectator', new, kind, info)
@@ -192,7 +203,10 @@ def main():
         s, L = r['shot'], new_len[r['shot']]
         trims[s] = 0.0 if r.get('note', '').startswith('spectator') else \
             trim_shot(a.src / 'cine', a.out / 'cine', s, float(r['duration']), L)
-        bed, sil = src_alias[spec_alias.get(s, s)]
+        base = s
+        while base in spec_alias:          # a spectator shot after a spectator shot: use the real shot's bed
+            base = spec_alias[base]
+        bed, sil = src_alias[base]
         pos = seg_pos.get(bed, 0.0)
         seg_pos[bed] = pos + L
         nxt = kept[i + 1]['shot'] if i + 1 < len(kept) else s

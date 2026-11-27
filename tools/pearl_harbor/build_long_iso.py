@@ -240,6 +240,9 @@ def main():
                     help='formations, strafing, tracers, flak and dogfights in this shot (air_action.py)')
     ap.add_argument('--battle-audio', action='store_true',
                     help='no-narration variant: battle-sound beds from the built casts (battle_audio.py)')
+    ap.add_argument('--newmap', type=Path, metavar='SRC',
+                    help='Harbor fleet map (chart frame): stage the chart BSP, its world packs, sky, fleet angle bank '
+                         'and Arizona hull from SRC (my copy of Codex\'s build, newmap-src/ with MANIFEST.sha256)')
     ap.add_argument('--crowd-behaviours', action='append', default=[], metavar='SHOT|pilot',
                     help='rewrite this shot\'s cast with per-figure goals, flee and blast reactions (crowd_behaviours.py)')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
@@ -251,6 +254,25 @@ def main():
     dod = tree / 'xash3d/dod'; valve = tree / 'xash3d/valve'
     dol = a.work / 'base.dol'; extract_dol(a.base, dol)
     if a.dol: shutil.copy2(a.dol, dol); print('using DOL', a.dol)
+    if a.newmap:
+        # the chart map and the fleet renderer's data (all-imposter-perspective/build.py staging)
+        o = a.newmap / 'out'
+        shutil.copy2(o / 'all-imposter-perspective/map/ph_full_attack.bsp', dod / 'maps/ph_full_attack.bsp')
+        for pack in (o / 'all-imposter-perspective/map/media').iterdir():
+            shutil.copy2(pack, dod / 'media' / pack.name)
+        shutil.copy2(o / 'fleet-stream/gw_ph_full_attack.gcw', dod / 'media/gw_ph_full_attack.gcw')
+        for side in ('rt', 'lf', 'bk', 'ft', 'up', 'dn'):
+            shutil.copy2(o / f'december7th_sky_alignment/sky/media/sky_ph_kloppenheim{side}.cmp', dod / 'media')
+        for name in ('arizona.cmpr', 'arizona.dl'):
+            shutil.copy2(o / 'arizona-hero-flight' / name, dod / 'media' / name)
+        bank = a.newmap / 'tmp-ph-sub128/comparison.bin'
+        assert bank.stat().st_size == 5 * (64 + 128) * 43680, 'incomplete ship angle bank'
+        shutil.copy2(bank, dod / 'media/ph_fleet.bin')
+        with bank.open('rb') as src_, (dod / 'media/ph_fleet_proxy.bin').open('wb') as proxy:
+            for i in range(960):
+                src_.seek((i + 1) * 43680 - 672)
+                proxy.write(src_.read(672))
+        print('newmap staged from', a.newmap)
     # rails
     cine = dod / 'cine'
     for p in cine.glob('SQ*_SH*.*'): p.unlink()
@@ -418,6 +440,8 @@ def main():
             data = zin.read(info)
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
+            elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():
+                data = (dod / info.filename).read_bytes()      # the chart map's copies win over the v29 ones
             zout.writestr(info, data, compress_type=info.compress_type)
     shutil.move(tmp, pk3)
     for rel in filter(None, os.environ.get('PH_DROP_FILES', '').split(':')):   # test switch
