@@ -1,0 +1,15 @@
+--- a/ref/gx/r_main.c
++++ b/ref/gx/r_main.c
+@@ -1128,7 +1128,11 @@
+ 		 * soft RGB565 path keeps the skip to save span cost. Cap sprites. */
+ 		if( !GC_IsLowMemoryMode() || GC_UseGxWorldDraw() )
+ 		{
+-			const int max_gx_sprites = GC_UseGxWorldDraw() ? 8 : 256;
++			/* Pearl Harbor film: smoke and fire sprites of a wide shot used
++			 * up the 8 and its ship and aircraft cards were never drawn. */
++			static cvar_t *cine_clock;
++			const int max_gx_sprites = !GC_UseGxWorldDraw() ? 256
++				: (( cine_clock || ( cine_clock = gEngfuncs.pfnGetCvarPointer( "cine_clock" )) != NULL ) && cine_clock->value >= 0.0f ) ? 24 : 8;
+ 			int gx_sprites = 0;
+ 
+ 			// then draw translucent entities

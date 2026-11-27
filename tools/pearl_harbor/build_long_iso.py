@@ -298,7 +298,8 @@ def main():
             import ship_impostors as si
             pl = [tuple(x.split(':')) for x in a.ship_cards]
             keys = sorted({k for k, _ in pl})
-            print('ship views appended:', si.append_views(dod / 'media/wt_ph_full_attack.gct', keys))
+            if not os.environ.get('PH_NO_SHIP_VIEWS'):
+                print('ship views appended:', si.append_views(dod / 'media/wt_ph_full_attack.gct', keys))
             for k in keys:
                 (dod / f'sprites/ph_iv_{k}_8dir.spr').write_bytes(si.card_sprite(k))
             # per-shot proxy hiding (engine cvar ph_hide): every shot alias sets it, so the proxies
