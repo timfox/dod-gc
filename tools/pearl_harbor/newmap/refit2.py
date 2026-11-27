@@ -34,12 +34,12 @@ def chart(px, py):
 # the fleet renderer's berths (ref/gx/fleet_berths.h, Codex's fleet build): where each ship is drawn
 BERTHS = [(750.0, -306.0), (1540.0, 320.0), (696.0, -582.0), (1536.0, 588.0), (1390.0, -300.0), (732.0, -84.0),
           (999.0, 138.0), (1050.0, 90.0), (1188.0, 288.0), (1242.0, 240.0), (1413.0, 390.0),
-          (690.0, -870.0)]   # 11: Pennsylvania in Dry Dock No. 1 (engine NM11, the Arizona's views)
+          (600.0, -540.0)]   # 11: Pennsylvania off the Navy Yard (the chart map has no dock basin) (engine NM11, the Arizona's views)
 SUBJECTS = {
     'Arizona': (1540.0, 320.0), 'Oklahoma': (1050.0, 90.0), 'West Virginia': (1242.0, 240.0),
     'California': (732.0, -84.0), 'Nevada': (1536.0, 588.0), 'Maryland': (999.0, 138.0),
     'Tennessee': (1188.0, 288.0), 'Ford Island': (570.0, 300.0), 'Luke Field': chart(2222, 966),
-    'Dry Dock': (690.0, -870.0), 'Navy Yard piers': chart(2490, 1270), 'North bank': chart(2500, 420),
+    'Dry Dock': (600.0, -540.0), 'Navy Yard piers': chart(2490, 1270), 'North bank': chart(2500, 420),
 }
 # v29 anchors: the ships on its straight Battleship Row and the centres of its staged zones
 V29 = {
