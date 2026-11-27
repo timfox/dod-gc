@@ -1,0 +1,38 @@
+--- a/ref/gx/r_studio.c
++++ b/ref/gx/r_studio.c
+@@ -1822,6 +1822,27 @@
+ 
+ ===============
+ */
++#if XASH_GAMECUBE
++/* Pearl Harbor film: the harbour map's lighting stays in ARAM, so light
++ * sampled at a crew member is black and the crew drew as silhouettes. While a
++ * shot plays, keep a morning-daylight floor (explosion dlights still add). */
++static __attribute__((noinline, optimize( "Os" ))) void R_StudioFilmLightFloor( void )
++{
++	static cvar_t *cine_clock;
++
++	if( !cine_clock && ( cine_clock = gEngfuncs.pfnGetCvarPointer( "cine_clock" )) == NULL )
++		return;
++	if( cine_clock->value < 0.0f )
++		return;
++	if( g_studio.ambientlight < 72.0f )
++		g_studio.ambientlight = 72.0f;
++	if( g_studio.shadelight < 120.0f )
++		g_studio.shadelight = 120.0f;
++	if( g_studio.lightcolor[0] + g_studio.lightcolor[1] + g_studio.lightcolor[2] < 1.5f )
++		VectorSet( g_studio.lightcolor, 1.0f, 0.93f, 0.84f );
++}
++#endif
++
+ static void R_StudioSetupLighting( alight_t *plight )
+ {
+ 	float scale = 1.0f;
+@@ -1848,6 +1869,7 @@
+ 	/* Bisect switch: white light colour, keep the light level. */
+ 	if( gEngfuncs.Sys_CheckParm( "-gcstudiowhite" ))
+ 		VectorSet( g_studio.lightcolor, 1.0f, 1.0f, 1.0f );
++	R_StudioFilmLightFloor();
+ #endif
+ }
+ 
