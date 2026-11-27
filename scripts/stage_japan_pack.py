@@ -20,6 +20,11 @@ unchanged and the engine's slot is sized for them. --reduce (or DODGC_JAPAN_REDU
 model over its budget (MODEL_TRIS) is reduced with tools/decimate_studio_mdl.py on the way to the disc; the pack itself
 is never modified.
 
+The Japanese flag is Tim's Hinomaru (social-media/Weathered Japanese Hinomaru Flag.png beside the repo, or --flag), not
+the pack's Rising Sun: it replaces the Axis flag on the capture-point flag model (models/mapmodels/flags.mdl, texture
+axisflag.bmp) and the Axis objective icon on the HUD (sprites/obj_icons/icon_obj_axis.spr) of a --japan disc, where the
+Axis side is Imperial Japan's. Both are rebuilt from the retail files each time and put back by --remove.
+
 Sounds above 22050 Hz (the pack's voice lines are 44100 Hz) are resampled to retail's 22050 Hz mono 16 bit with
 ffmpeg when it is installed, which halves their ARAM cost.
 """
@@ -111,6 +116,101 @@ def copy_sound(src: Path, dst: Path) -> bool:
 	return False
 
 
+FLAG_MODEL = "models/mapmodels/flags.mdl"
+FLAG_TEXTURE = b"axisflag.bmp"
+FLAG_ICON = "sprites/obj_icons/icon_obj_axis.spr"
+DEFAULT_FLAG = Path(os.environ.get("DODGC_JAPAN_FLAG", ROOT.parent / "social-media" / "Weathered Japanese Hinomaru Flag.png"))
+DEFAULT_RETAIL = Path(os.environ.get("DODGC_CONTENT_DOD", ROOT / "content/dod"))
+
+
+def _flag_image(flag: Path, width: int, height: int):
+	"""The flag fitted to width x height (RGB) without stretching it: cropped to that shape around its centre, so the
+	sun stays a circle (the retail Axis flag texture is drawn square too)."""
+	from PIL import Image
+	im = Image.open(flag).convert("RGB")
+	w, h = im.size
+	if w * height > h * width:  # wider than wanted: trim the sides
+		keep = h * width // height
+		im = im.crop(((w - keep) // 2, 0, (w - keep) // 2 + keep, h))
+	else:  # taller than wanted: trim top and bottom
+		keep = w * height // width
+		im = im.crop((0, (h - keep) // 2, w, (h - keep) // 2 + keep))
+	return im.resize((width, height), Image.LANCZOS)
+
+
+def _quantize(rgb, colors: int):
+	pal_im = rgb.quantize(colors=colors, method=1)
+	palette = pal_im.getpalette()[:colors * 3]
+	return pal_im.tobytes(), bytes(palette + [0] * (colors * 3 - len(palette)))
+
+
+def japan_flag_model(retail: bytes, flag: Path) -> bytes:
+	"""flags.mdl with the Axis flag texture's cloth replaced by the flag (the pole strip at the bottom is kept)."""
+	import struct
+	out = bytearray(retail)
+	numtextures, textureindex = struct.unpack_from("<ii", out, 180)
+	for k in range(numtextures):
+		name, _, width, height, index = struct.unpack_from("<64siiii", out, textureindex + k * 80)
+		if name.split(b"\0")[0].lower() != FLAG_TEXTURE:
+			continue
+		pixels = bytearray(out[index:index + width * height])
+		palette = bytes(out[index + width * height:index + width * height + 768])
+		cloth = height * 7 // 8  # the bottom eighth is the pole
+		# one palette for the whole texture: keep the pole's colours by quantising pole + flag together
+		from PIL import Image
+		pole = Image.frombytes("P", (width, height - cloth), bytes(pixels[cloth * width:]))
+		pole.putpalette(palette)
+		canvas = Image.new("RGB", (width, height))
+		canvas.paste(_flag_image(flag, width, cloth), (0, 0))
+		canvas.paste(pole.convert("RGB"), (0, cloth))
+		data, new_palette = _quantize(canvas, 256)
+		out[index:index + width * height] = data
+		out[index + width * height:index + width * height + 768] = new_palette
+		return bytes(out)
+	raise SystemExit(f"error: no {FLAG_TEXTURE.decode()} in the flag model")
+
+
+def japan_flag_icon(retail: bytes, flag: Path) -> bytes:
+	"""The Axis objective icon (one-frame sprite) redrawn as the flag at the same size."""
+	import struct
+	if retail[:4] != b"IDSP":
+		raise SystemExit("error: the objective icon is not a sprite")
+	count = struct.unpack_from("<h", retail, 40)[0]
+	frame = 42 + count * 3
+	_, _, _, width, height = struct.unpack_from("<iiiii", retail, frame)
+	data, palette = _quantize(_flag_image(flag, width, height), count)
+	out = bytearray(retail)
+	out[42:42 + count * 3] = palette[:count * 3]
+	out[frame + 20:frame + 20 + width * height] = data
+	return bytes(out)
+
+
+def stage_flag(lean: Path, retail_root: Path, flag: Path) -> int:
+	"""Write the Japan flag model and icon into the disc tree; returns how many were written."""
+	if not flag.is_file():
+		print(f"japan: no flag image at {flag}; the Axis flag stays")
+		return 0
+	written = 0
+	for rel, make in ((FLAG_MODEL, japan_flag_model), (FLAG_ICON, japan_flag_icon)):
+		src = retail_root / rel
+		if not src.is_file():
+			print(f"japan: no retail {rel} under {retail_root}; skipped")
+			continue
+		dst = lean / rel
+		dst.parent.mkdir(parents=True, exist_ok=True)
+		dst.write_bytes(make(src.read_bytes(), flag))
+		written += 1
+	return written
+
+
+def restore_flag(lean: Path, retail_root: Path) -> None:
+	"""Put the retail flag model and icon back where a Japan disc changed them."""
+	for rel in (FLAG_MODEL, FLAG_ICON):
+		src, dst = retail_root / rel, lean / rel
+		if dst.is_file() and src.is_file() and dst.read_bytes() != src.read_bytes():
+			shutil.copyfile(src, dst)
+
+
 def remove(lean: Path, pairs: list[tuple[str, str]]) -> int:
 	"""Take a previous disc's Japan files back out, so a build without --japan is what it was."""
 	removed = 0
@@ -161,16 +261,22 @@ def main(argv: list[str] | None = None) -> int:
 	parser.add_argument("--pack", type=Path, help="the pack's dod/ folder (default assets/pearl_harbor/source_art/dod_jp_skins/dod)")
 	parser.add_argument("--game-c", type=Path, default=ROOT / "src/dod_game.c")
 	parser.add_argument("--remove", action="store_true", help="only take the Japan files out of --lean")
+	parser.add_argument("--flag", type=Path, default=DEFAULT_FLAG,
+		help="the Japanese flag image (default: the Hinomaru in social-media/ beside the repo)")
+	parser.add_argument("--retail", type=Path, default=DEFAULT_RETAIL, help="the retail dod/ folder (flag model and icon)")
 	parser.add_argument("--reduce", action="store_true", default=os.environ.get("DODGC_JAPAN_REDUCE") == "1",
 		help="reduce the pack's dense models to DoD-like triangle budgets (off: the guns go on stock)")
 	args = parser.parse_args(argv)
 	pairs = pack_assets(args.game_c)
 	removed = remove(args.lean, pairs)
 	if args.remove:
+		restore_flag(args.lean, args.retail)
 		print(f"japan: removed {removed} staged file(s)")
 		return 0
 	pack = args.pack or ROOT / "assets/pearl_harbor/source_art/dod_jp_skins/dod"
 	counts = stage(pack, args.lean, pairs, args.reduce)
+	flags = stage_flag(args.lean, args.retail, args.flag)
+	print(f"japan: Hinomaru flag on {flags} file(s) (capture flag model, HUD objective icon)")
 	print(f"japan: staged {counts['models']} models ({counts['reduced']} reduced) and {counts['sounds']} sounds "
 	      f"({counts['resampled']} resampled to {RETAIL_RATE} Hz) under Japan names")
 	return 0

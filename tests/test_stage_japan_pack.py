@@ -81,3 +81,22 @@ class StageJapanPackTests(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+RETAIL = Path("/home/tim/snap/steam/common/.local/share/Steam/steamapps/common/Half-Life/dod")
+FLAG = stage_japan_pack.DEFAULT_FLAG
+
+
+@unittest.skipUnless((RETAIL / stage_japan_pack.FLAG_MODEL).is_file() and FLAG.is_file(), "retail DoD or the flag image not on disk")
+class JapanFlagTests(unittest.TestCase):
+	def test_flag_replaces_axis_flag_and_icon_and_comes_back(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			lean = Path(tmp)
+			self.assertEqual(stage_japan_pack.stage_flag(lean, RETAIL, FLAG), 2)
+			model = (lean / stage_japan_pack.FLAG_MODEL).read_bytes()
+			icon = (lean / stage_japan_pack.FLAG_ICON).read_bytes()
+			self.assertEqual(len(model), len((RETAIL / stage_japan_pack.FLAG_MODEL).read_bytes()))
+			self.assertNotEqual(model, (RETAIL / stage_japan_pack.FLAG_MODEL).read_bytes())
+			self.assertEqual(len(icon), len((RETAIL / stage_japan_pack.FLAG_ICON).read_bytes()))
+			stage_japan_pack.restore_flag(lean, RETAIL)
+			self.assertEqual((lean / stage_japan_pack.FLAG_MODEL).read_bytes(), (RETAIL / stage_japan_pack.FLAG_MODEL).read_bytes())
