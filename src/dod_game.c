@@ -419,6 +419,8 @@ int Dod_AssignPlayerTeam(int player_index, DodTeam team)
 	player->team = team;
 	if (!dod_valid_team(team))
 		player->player_class = DOD_CLASS_NONE;
+	if (team == DOD_TEAM_ALLIES)
+		player->japan = 0;
 	dod_recount_players();
 	return 1;
 }
@@ -582,7 +584,7 @@ int Dod_ClassHasSidearm(DodClass player_class)
 		player_class == DOD_CLASS_MG || player_class == DOD_CLASS_ROCKET;
 }
 
-int Dod_GetWeaponModels(int player_index, DodWeaponModelKind kind,
+static int dod_weapon_models(int player_index, DodWeaponModelKind kind,
 	const char **view_model, const char **player_model)
 {
 	const DodPlayerState *player = Dod_GetPlayer(player_index);
@@ -639,6 +641,142 @@ int Dod_GetWeaponModels(int player_index, DodWeaponModelKind kind,
 		}
 	}
 	return 0;
+}
+
+int Dod_GetWeaponModels(int player_index, DodWeaponModelKind kind,
+	const char **view_model, const char **player_model)
+{
+	if (!dod_weapon_models(player_index, kind, view_model, player_model))
+		return 0;
+	if (view_model) *view_model = Dod_PlayerAsset(player_index, *view_model);
+	if (player_model) *player_model = Dod_PlayerAsset(player_index, *player_model);
+	return 1;
+}
+
+/* ---------------------------------------------------------------- Imperial Japan */
+static int g_japan_enabled;
+
+void Dod_SetJapanEnabled(int on)
+{
+	g_japan_enabled = on ? 1 : 0;
+}
+
+int Dod_JapanEnabled(void)
+{
+	return g_japan_enabled;
+}
+
+int Dod_SetPlayerJapan(int player_index, int on)
+{
+	DodPlayerState *player;
+	if (!dod_valid_player(player_index))
+		return 0;
+	player = &g_dod_players[player_index];
+	player->japan = on && g_japan_enabled && player->connected && player->team == DOD_TEAM_AXIS;
+	return player->japan;
+}
+
+int Dod_PlayerIsJapan(int player_index)
+{
+	return dod_valid_player(player_index) && g_dod_players[player_index].connected && g_dod_players[player_index].japan;
+}
+
+/* Every file of the pack that differs from retail DoD: dir + file is the retail path, dir + "jp/" + file the staged copy. */
+#define DOD_JP(dir, file) { dir file, dir "jp/" file }
+static const struct { const char *retail, *japan; } g_japan_assets[] = {
+	DOD_JP("models/", "p_k43_l.mdl"), DOD_JP("models/", "p_k43.mdl"), DOD_JP("models/", "p_k98_l.mdl"), DOD_JP("models/", "p_k98.mdl"),
+	DOD_JP("models/", "p_k98s_l.mdl"), DOD_JP("models/", "p_k98s.mdl"), DOD_JP("models/", "p_luger.mdl"), DOD_JP("models/", "p_mg34bd.mdl"),
+	DOD_JP("models/", "p_mg34bu.mdl"), DOD_JP("models/", "p_mg34.mdl"), DOD_JP("models/", "p_mg34pr.mdl"), DOD_JP("models/", "p_mg34sr.mdl"),
+	DOD_JP("models/", "p_mg42bd.mdl"), DOD_JP("models/", "p_mg42bu.mdl"), DOD_JP("models/", "p_mg42.mdl"), DOD_JP("models/", "p_mg42pr.mdl"),
+	DOD_JP("models/", "p_mg42sr.mdl"), DOD_JP("models/", "p_mp40.mdl"), DOD_JP("models/", "p_spade.mdl"), DOD_JP("models/", "p_stg44.mdl"),
+	DOD_JP("models/", "p_stick.mdl"), DOD_JP("models/", "v_98k.mdl"), DOD_JP("models/", "v_k43.mdl"), DOD_JP("models/", "v_luger.mdl"),
+	DOD_JP("models/", "v_mg34.mdl"), DOD_JP("models/", "v_mg42.mdl"), DOD_JP("models/", "v_mp40.mdl"), DOD_JP("models/", "v_mp44.mdl"),
+	DOD_JP("models/", "v_scoped98k.mdl"), DOD_JP("models/", "v_spade.mdl"), DOD_JP("models/", "v_stick.mdl"), DOD_JP("models/", "w_98k.mdl"),
+	DOD_JP("models/", "w_k43.mdl"), DOD_JP("models/", "w_luger.mdl"), DOD_JP("models/", "w_mg34.mdl"), DOD_JP("models/", "w_mg42.mdl"),
+	DOD_JP("models/", "w_mp40.mdl"), DOD_JP("models/", "w_mp44.mdl"), DOD_JP("models/", "w_scoped98k.mdl"), DOD_JP("models/", "w_stick.mdl"),
+	DOD_JP("weapons/", "k43_reload_clipin.wav"), DOD_JP("weapons/", "k43_reload_clipout.wav"), DOD_JP("weapons/", "k43_shoot.wav"),
+	DOD_JP("weapons/", "kar_shoot.wav"), DOD_JP("weapons/", "luger_draw_pullslide.wav"), DOD_JP("weapons/", "luger_shoot.wav"),
+	DOD_JP("weapons/", "mg34_shoot.wav"), DOD_JP("weapons/", "mg42_shoot.wav"), DOD_JP("weapons/", "mgbolt.wav"),
+	DOD_JP("weapons/", "mgoverheat.wav"), DOD_JP("weapons/", "mp40_reload_clipin.wav"), DOD_JP("weapons/", "mp40_reload_clipout.wav"),
+	DOD_JP("weapons/", "mp40_reload_slideback.wav"), DOD_JP("weapons/", "mp40_shoot.wav"), DOD_JP("weapons/", "mp44_shoot.wav"),
+	DOD_JP("player/", "gerareaclear.wav"), DOD_JP("player/", "gerareasecure.wav"), DOD_JP("player/", "gerattack.wav"),
+	DOD_JP("player/", "gerbackup.wav"), DOD_JP("player/", "gerbazooka.wav"), DOD_JP("player/", "gerbehindus.wav"),
+	DOD_JP("player/", "gerceasefire.wav"), DOD_JP("player/", "gercoverflanks.wav"), DOD_JP("player/", "gercover.wav"),
+	DOD_JP("player/", "gerdisplace.wav"), DOD_JP("player/", "gerdropguns.wav"), DOD_JP("player/", "gerenemyahead.wav"),
+	DOD_JP("player/", "gerfallback.wav"), DOD_JP("player/", "gerfireinhole.wav"), DOD_JP("player/", "gerfireinthehole.wav"),
+	DOD_JP("player/", "gerflankleft.wav"), DOD_JP("player/", "gerflankright.wav"), DOD_JP("player/", "gerflank.wav"),
+	DOD_JP("player/", "gergogogo.wav"), DOD_JP("player/", "gergrenade.wav"), DOD_JP("player/", "gerhold.wav"),
+	DOD_JP("player/", "germanleft.wav"), DOD_JP("player/", "germanright.wav"), DOD_JP("player/", "germanwin.wav"),
+	DOD_JP("player/", "germanyessir.wav"), DOD_JP("player/", "germedic.wav"), DOD_JP("player/", "germgahead.wav"),
+	DOD_JP("player/", "germoveout.wav"), DOD_JP("player/", "germoveupmg.wav"), DOD_JP("player/", "gerneedammo.wav"),
+	DOD_JP("player/", "gernegative.wav"), DOD_JP("player/", "gerobjectivesecure.wav"), DOD_JP("player/", "gerpiat.wav"),
+	DOD_JP("player/", "gerpointcaptured.wav"), DOD_JP("player/", "gerprepare.wav"), DOD_JP("player/", "gersniper.wav"),
+	DOD_JP("player/", "gerspreadout.wav"), DOD_JP("player/", "gerstartround2.wav"), DOD_JP("player/", "gerstartround.wav"),
+	DOD_JP("player/", "gersticktogether.wav"), DOD_JP("player/", "gertakecover.wav"), DOD_JP("player/", "gertakingfireleft.wav"),
+	DOD_JP("player/", "gertakingfireright.wav"), DOD_JP("player/", "gertankahead.wav"), DOD_JP("player/", "gerusegrenades.wav"),
+	DOD_JP("player/", "gerusepanzerschreck.wav"), DOD_JP("player/", "gerwin.wav"), DOD_JP("player/", "geryessir.wav"),
+};
+#undef DOD_JP
+#define DOD_JAPAN_ASSETS ((int)(sizeof(g_japan_assets) / sizeof(g_japan_assets[0])))
+
+const char *Dod_JapanAsset(const char *path)
+{
+	int i;
+	if (!path)
+		return NULL;
+	for (i = 0; i < DOD_JAPAN_ASSETS; i++)
+		if (!strcmp(path, g_japan_assets[i].retail))
+			return g_japan_assets[i].japan;
+	return path;
+}
+
+const char *Dod_PlayerAsset(int player_index, const char *path)
+{
+	return Dod_PlayerIsJapan(player_index) ? Dod_JapanAsset(path) : path;
+}
+
+int Dod_JapanAssetCount(void)
+{
+	return DOD_JAPAN_ASSETS;
+}
+
+const char *Dod_JapanAssetSource(int index)
+{
+	return index >= 0 && index < DOD_JAPAN_ASSETS ? g_japan_assets[index].retail : NULL;
+}
+
+/* The weapons the pack's models show (named from their textures): the classes keep the Axis guns' stats. The pack has no
+ * rocket launcher, so the Rocket class carries the German Panzerschreck. */
+static const char *const g_japan_class[DOD_CLASS_COUNT] = {
+	"None", "Rifleman", "Assault", "Support", "Sniper", "Machine Gunner", "Anti-tank"
+};
+static const char *const g_japan_weapon[DOD_CLASS_COUNT] = {
+	"None", "Arisaka Type 38", "Type 100", "Automatic rifle", "Arisaka Type 97", "Machine gun", "Panzerschreck"
+};
+
+const char *Dod_JapanClassName(DodClass player_class)
+{
+	return player_class > DOD_CLASS_NONE && player_class < DOD_CLASS_COUNT ? g_japan_class[player_class] : "None";
+}
+
+const char *Dod_JapanClassWeapon(DodClass player_class)
+{
+	return player_class > DOD_CLASS_NONE && player_class < DOD_CLASS_COUNT ? g_japan_weapon[player_class] : "None";
+}
+
+const char *Dod_JapanWeaponLabel(const char *label)
+{
+	static const struct { const char *german, *japanese; } names[] = {
+		{ "Kar98k", "Arisaka Type 38" }, { "MP40", "Type 100" }, { "StG44", "Automatic rifle" },
+		{ "Scoped Kar98k", "Arisaka Type 97" }, { "MG42", "Machine gun" }, { "Luger", "Nambu Type 14" }, { "Spade", "Katana" },
+	};
+	size_t i;
+	if (!label)
+		return NULL;
+	for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+		if (!strcmp(label, names[i].german))
+			return names[i].japanese;
+	return label;
 }
 
 /* Grenades issued per [team - 1][class]. Clip and reserve come from the
@@ -876,7 +1014,7 @@ int Dod_PlayerBodyValue(const char *model, DodClass player_class, int player_ind
 		part = gear = us_part[player_class];
 		helmet = who % 3;	/* helmet1..3 (hair, 3 and up, is for the paratroopers) */
 		head = who % 5;
-	} else if (!strcmp(model, "axis-inf")) {
+	} else if (!strcmp(model, "axis-inf") || !strcmp(model, DOD_JAPAN_BODY)) {
 		part = gear = axis_part[player_class];
 		helmet = 0;
 		head = who % 6;

@@ -80,8 +80,12 @@ CGrenade *DodGrenade_Throw( CBasePlayer *pPlayer, float held )
 		return NULL;
 	DodGC_VoiceAuto( pPlayer, "fireinhole" );
 
-	if( strcmp( def.world_model, "models/w_grenade.mdl" ) )
-		SET_MODEL( ENT( pGrenade->pev ), def.world_model );
+	{
+		/* an Imperial Japan thrower's grenade is the pack's (DodGC_PrecacheTeamBodies loads it) */
+		const char *world = Dod_PlayerAsset( pPlayer->entindex(), def.world_model );
+		if( strcmp( world, "models/w_grenade.mdl" ) )
+			SET_MODEL( ENT( pGrenade->pev ), world );
+	}
 	/* ShootTimed's SET_MODEL hits the engine's weapon-model stub on this route (models/w_*: modelindex 0, SOLID_NOT, MOVETYPE_NONE),
 	 * which froze every grenade where it was released. Put back what CGrenade::Spawn set. */
 	pGrenade->pev->movetype = MOVETYPE_BOUNCE;

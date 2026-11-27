@@ -82,6 +82,9 @@ static cvar_t mp_spawnbazookas = { "mp_spawnbazookas", "1", FCVAR_SERVER };
 
 static cvar_t dod_allies_body = { "dod_allies_body", "us-inf", FCVAR_SERVER };
 static cvar_t dod_axis_body = { "dod_axis_body", "axis-inf", FCVAR_SERVER };
+/* 1: the side menu offers Imperial Japan (an Axis player wearing the Japan pack; scripts/build-lean-iso.sh --japan stages
+ * the pack and sets this in listenserver.cfg). 0 leaves the menu and the disc as they were. */
+static cvar_t dod_japan = { "dod_japan", "0", FCVAR_SERVER };
 static BOOL g_dod_cvars_registered;
 #define DOD_SPEC_SLOTS 8	/* spectator director state for client slots 1..8 */
 static float g_spec_hold_until[DOD_SPEC_SLOTS + 1];
@@ -119,6 +122,8 @@ static int g_dod_menu_state[DOD_MAX_PLAYERS + 1];
  * g_dod_pending_team: the side picked at the menu while still an observer (observers read as spectators). */
 static int g_dod_joined[DOD_MAX_PLAYERS + 1];
 static int g_dod_pending_team[DOD_MAX_PLAYERS + 1];
+/* The human picked Imperial Japan at the side menu (an Axis join that wears the Japan pack); see DodGC_SyncJapan. */
+static int g_dod_japan_pick[DOD_MAX_PLAYERS + 1];
 static int g_dod_winner_announced;
 
 /* The winning side's fanfare, to every human at the start of the intermission (2D, not attenuated). It streams from ARAM at full length. */
@@ -198,15 +203,39 @@ static void DodGC_SendMenu( CBasePlayer *pPlayer, int slots, const char *text )
 	MESSAGE_END();
 }
 
+/* dod_japan can be set by the map cfg after the DLL loads, so the core reads it whenever it matters. */
+static void DodGC_SyncJapanCvar( void )
+{
+	Dod_SetJapanEnabled( CVAR_GET_FLOAT( "dod_japan" ) != 0.0f );
+}
+
 static void DodGC_ShowTeamMenu( CBasePlayer *pPlayer )
 {
 	const int index = DodGC_PlayerIndex( pPlayer );
 	if( index > 0 && index <= DOD_MAX_PLAYERS )
 		g_dod_menu_state[index] = 1;
+	DodGC_SyncJapanCvar();
+	if( Dod_JapanEnabled() ) {
+		DodGC_SendMenu( pPlayer, 0x0027,
+			"\\yDAY OF DEFEAT - CHOOSE A SIDE\n\\w\n"
+			"1. Allies\n2. Axis\n3. Imperial Japan\n6. Spectate\n\n"
+			"Imperial Japan fights on the Axis side.\n" );
+		return;
+	}
 	DodGC_SendMenu( pPlayer, 0x0023,
 		"\\yDAY OF DEFEAT - CHOOSE A SIDE\n\\w\n"
 		"1. Allies\n2. Axis\n6. Spectate\n\n"
 		"Choose a side to continue.\n" );
+}
+
+/* Whether the player picked Imperial Japan, and the core's per-player flag brought in line with it: it holds only while
+ * the player is on the Axis (Dod_SetPlayerJapan refuses anyone else), so calling this after every team assignment keeps
+ * it right through respawns, side switches and the observer wait at the menu. */
+static BOOL DodGC_SyncJapan( int index )
+{
+	if( index < 1 || index > DOD_MAX_PLAYERS )
+		return FALSE;
+	return Dod_SetPlayerJapan( index, g_dod_japan_pick[index] ) ? TRUE : FALSE;
 }
 
 static DodTeam DodGC_TeamForPlayer( CBasePlayer *pPlayer );
@@ -255,11 +284,13 @@ static void DodGC_ShowClassMenu( CBasePlayer *pPlayer )
 	int len;
 	if( index > 0 && index <= DOD_MAX_PLAYERS )
 		g_dod_menu_state[index] = 2;
+	const BOOL japan = team == DOD_TEAM_AXIS && index > 0 && index <= DOD_MAX_PLAYERS && g_dod_japan_pick[index] && Dod_JapanEnabled();
 	len = snprintf( text, sizeof( text ), "\\y%s - CHOOSE A CLASS\n\\w",
-		team == DOD_TEAM_AXIS ? "AXIS" : "ALLIES" );
+		japan ? "IMPERIAL JAPAN" : ( team == DOD_TEAM_AXIS ? "AXIS" : "ALLIES" ) );
 	for( int c = DOD_CLASS_RIFLEMAN; c < DOD_CLASS_COUNT && len < (int)sizeof( text ); c++ )
 		len += snprintf( text + len, sizeof( text ) - len, "%d. %s (%s)%s\n", c,
-			Dod_TeamClassName( team, (DodClass)c ), Dod_TeamClassWeapon( team, (DodClass)c ),
+			japan ? Dod_JapanClassName( (DodClass)c ) : Dod_TeamClassName( team, (DodClass)c ),
+			japan ? Dod_JapanClassWeapon( (DodClass)c ) : Dod_TeamClassWeapon( team, (DodClass)c ),
 			DodGC_ClassOpen( team, (DodClass)c, index ) ? "" : " - full" );
 	DodGC_SendMenu( pPlayer, 0x003f, text );
 }
@@ -336,6 +367,7 @@ static void DodGC_EnsurePlayer( CBasePlayer *pPlayer )
 	if( !state || !state->connected )
 		Dod_PlayerConnect( index );
 	Dod_AssignPlayerTeam( index, DodGC_TeamForPlayer( pPlayer ) );
+	DodGC_SyncJapan( index );
 }
 
 /* Become an observer: no class, no gun, no spawn, no collision. Only the local human does this
@@ -420,6 +452,10 @@ static void DodGC_ApplyBody( CBasePlayer *pPlayer )
 	if( !pPlayer || pPlayer->IsObserver() )
 		return;
 	body = DodGC_BodyForTeam( DodGC_TeamForPlayer( pPlayer ) );
+	if( Dod_PlayerIsJapan( pPlayer->entindex() ) ) {
+		body = DOD_JAPAN_BODY;
+		PRECACHE_MODEL( (char *)"models/player/" DOD_JAPAN_BODY "/" DOD_JAPAN_BODY ".mdl" );	/* free when the map precached it */
+	}
 	if( !body || !body[0] )
 		return;
 	info = g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() );
@@ -460,8 +496,36 @@ void DodGC_PrecacheTeamBodies( void )
 				PRECACHE_MODEL( (char *)def->player_model );
 		}
 	}
+	/* Imperial Japan: only its body here, which every client draws. Its guns, katana and grenade are loaded when a
+	 * Japanese player is given them (DodGC_PrecacheJapanKit), like the view models, so a disc with dod_japan 1 and no
+	 * Japanese player spends nothing more than the body. */
+	DodGC_SyncJapanCvar();
+	if( Dod_JapanEnabled() )
+		PRECACHE_MODEL( (char *)"models/player/" DOD_JAPAN_BODY "/" DOD_JAPAN_BODY ".mdl" );
 }
 #endif
+
+/* The pack's katana and grenade for a Japanese player, at kit time: the crowbar and hand grenade deploys (patched in by
+ * the integrator) take their models from Dod_GetWeaponModels, which gives a Japanese player the jp/ copies, and a
+ * deploy needs its models precached. CDodWeapon::Deploy loads the guns' own. */
+static void DodGC_PrecacheJapanKit( int index )
+{
+	const DodWeaponModelKind kinds[2] = { DOD_MODEL_MELEE, DOD_MODEL_GRENADE };
+	DodGrenadeDef grenade;
+	if( !Dod_PlayerIsJapan( index ) )
+		return;
+	for( int k = 0; k < 2; k++ ) {
+		const char *view = NULL, *player = NULL;
+		if( !Dod_GetWeaponModels( index, kinds[k], &view, &player ) )
+			continue;
+		if( view && view[0] )
+			PRECACHE_MODEL( (char *)view );
+		if( player && player[0] )
+			PRECACHE_MODEL( (char *)player );
+	}
+	if( Dod_GetGrenade( DOD_TEAM_AXIS, &grenade ) )
+		PRECACHE_MODEL( (char *)Dod_JapanAsset( grenade.world_model ) );
+}
 
 static int g_dod_weaponlist_resent[DOD_MAX_PLAYERS + 1];
 
@@ -475,6 +539,7 @@ static void DodGC_ApplyClass( CBasePlayer *pPlayer, DodClass player_class )
 	DodGC_EnsurePlayer( pPlayer );
 	if( !Dod_SelectPlayerClass( index, player_class ) )
 		return;
+	DodGC_PrecacheJapanKit( index );
 
 	/* The WeaponList burst (UpdateClientData's m_fKnownItem block) first runs
 	 * from ClientPutInServer, before the engine marks the client spawned, and
@@ -589,6 +654,7 @@ CHalfLifeDoD::CHalfLifeDoD()
 		Dod_CvarRegisterKeep( &dod_respawn_delay );
 		Dod_CvarRegisterKeep( &dod_allies_body );
 		Dod_CvarRegisterKeep( &dod_axis_body );
+		Dod_CvarRegisterKeep( &dod_japan );
 		g_dod_cvars_registered = TRUE;
 	}
 	Dod_GameInit();
@@ -684,9 +750,26 @@ static void DodGC_PickTeam( CBasePlayer *pPlayer, DodTeam team )
 	if( stricmp( pPlayer->m_szTeamName, Dod_TeamName( team ) ) )
 		( (CHalfLifeDoD *)g_pGameRules )->ChangePlayerTeam( pPlayer, Dod_TeamName( team ), playing && pPlayer->IsAlive(), FALSE );
 	g_dod_pending_team[index] = pPlayer->IsObserver() ? (int)team : 0;
-	if( !pPlayer->IsObserver() )
+	if( !pPlayer->IsObserver() ) {
 		Dod_AssignPlayerTeam( index, team );
+		DodGC_SyncJapan( index );
+	}
 	DodGC_ShowClassMenu( pPlayer );
+}
+
+/* The side menu's choices: Allies, Axis, or Imperial Japan (the Axis side wearing the Japan pack). A change between
+ * Axis and Japan while playing takes effect at the next respawn, like a class change: it is the same side. */
+static void DodGC_PickSide( CBasePlayer *pPlayer, DodTeam team, BOOL japan )
+{
+	const int index = DodGC_PlayerIndex( pPlayer );
+	if( index < 1 || index > DOD_MAX_PLAYERS )
+		return;
+	DodGC_SyncJapanCvar();
+	g_dod_japan_pick[index] = japan && team == DOD_TEAM_AXIS && Dod_JapanEnabled() ? 1 : 0;
+	if( japan )
+		ALERT( at_console, "DoD side: %s picks Imperial Japan (%s)\n", STRING( pPlayer->pev->netname ),
+			g_dod_japan_pick[index] ? "Axis side, Japan pack" : "off: dod_japan 0" );
+	DodGC_PickTeam( pPlayer, team );
 }
 
 /* A human takes a side and a class with the same steps the menus take (the test harness uses this; DodGC_BotJoin is for
@@ -728,9 +811,11 @@ static void DodGC_PickClass( CBasePlayer *pPlayer, DodClass player_class )
 		if( pPlayer->IsObserver() )
 			pPlayer->StopObserver();	/* Spawn(): PlayerSpawn puts them on their side */
 		Dod_AssignPlayerTeam( index, team );	/* Spawn() resets the DoD team record */
+		DodGC_SyncJapan( index );
 		DodGC_ApplyClass( pPlayer, player_class );
-		ALERT( at_console, "DoD join: %s spawned as %s %s\n", STRING( pPlayer->pev->netname ), Dod_TeamName( team ),
-			Dod_TeamClassName( team, player_class ) );
+		ALERT( at_console, "DoD join: %s spawned as %s %s\n", STRING( pPlayer->pev->netname ),
+			Dod_PlayerIsJapan( index ) ? "Imperial Japan" : Dod_TeamName( team ),
+			Dod_PlayerIsJapan( index ) ? Dod_JapanClassName( player_class ) : Dod_TeamClassName( team, player_class ) );
 		return;
 	}
 	if( Dod_SelectPlayerClass( index, player_class ) ) {
@@ -844,8 +929,11 @@ BOOL DodGC_Voice( CBasePlayer *pPlayer, int voice, BOOL automatic )
 	g_dod_voice_next[index] = gpGlobals->time + DOD_VOICE_COOLDOWN;
 	if( automatic )
 		g_dod_voice_auto_next[index] = gpGlobals->time + DOD_VOICE_AUTO_COOLDOWN;
-	PRECACHE_SOUND( path );	/* loaded when first spoken, like the weapon sounds */
-	EMIT_SOUND_DYN( ENT( pPlayer->pev ), CHAN_VOICE, path, 1.0f, ATTN_NORM, 0, 100 );
+	{
+		const char *spoken = Dod_PlayerAsset( index, path );	/* Imperial Japan speaks with the pack's voice */
+		PRECACHE_SOUND( (char *)spoken );	/* loaded when first spoken, like the weapon sounds */
+		EMIT_SOUND_DYN( ENT( pPlayer->pev ), CHAN_VOICE, spoken, 1.0f, ATTN_NORM, 0, 100 );
+	}
 	ALERT( at_console, "DoD voice %s: %s\n", STRING( pPlayer->pev->netname ), Dod_VoiceLabel( voice ) );
 	return TRUE;
 }
@@ -941,13 +1029,18 @@ BOOL CHalfLifeDoD::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
 		return TRUE;
 	}
 	if( FStrEq( pcmd, "dod_team" ) ) {
-		const DodTeam team = (DodTeam)Dod_TeamFromName( CMD_ARGV( 1 ) );
+		const char *name = CMD_ARGV( 1 );
+		const DodTeam team = (DodTeam)Dod_TeamFromName( name );
+		if( !stricmp( name, "japan" ) || !stricmp( name, "imperial" ) || !stricmp( name, "ija" ) ) {
+			DodGC_PickSide( pPlayer, DOD_TEAM_AXIS, TRUE );
+			return TRUE;
+		}
 		if( team == DOD_TEAM_SPECTATOR ) {
 			DodGC_JoinSpectator( pPlayer );
 			return TRUE;
 		}
 		if( team == DOD_TEAM_ALLIES || team == DOD_TEAM_AXIS )
-			DodGC_PickTeam( pPlayer, team );
+			DodGC_PickSide( pPlayer, team, FALSE );
 		return TRUE;
 	}
 	if( FStrEq( pcmd, "spectate" ) ) {
@@ -1006,7 +1099,9 @@ BOOL CHalfLifeDoD::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
 				return TRUE;
 			}
 			if( slot == 1 || slot == 2 )
-				DodGC_PickTeam( pPlayer, slot == 1 ? DOD_TEAM_ALLIES : DOD_TEAM_AXIS );
+				DodGC_PickSide( pPlayer, slot == 1 ? DOD_TEAM_ALLIES : DOD_TEAM_AXIS, FALSE );
+			else if( slot == 3 && Dod_JapanEnabled() )
+				DodGC_PickSide( pPlayer, DOD_TEAM_AXIS, TRUE );
 			return TRUE;
 		}
 		if( g_dod_menu_state[index] == 2 && slot >= 1 && slot <= 6 ) {
@@ -1157,6 +1252,8 @@ static void DodGC_SendKillFeed( CBasePlayer *pVictim, entvars_t *pKiller, entvar
 			weapon = Dod_KillWeaponLabel( STRING( kp->m_pActiveItem->pev->classname ), kteam, Dod_GetAlliesCountry() == DOD_COUNTRY_BRITISH );
 		else
 			weapon = "Weapon";
+		if( Dod_PlayerIsJapan( kp->entindex() ) )
+			weapon = Dod_JapanWeaponLabel( weapon );
 	} else if( pInflictor ) {
 		weapon = Dod_KillWeaponLabel( STRING( pInflictor->classname ), DOD_TEAM_UNASSIGNED, 0 );
 	}
@@ -1267,7 +1364,7 @@ void CHalfLifeDoD::ClientDisconnected( edict_t *pClient )
 	if( pClient ) {
 		const int index = ENTINDEX( pClient );
 		if( index >= 1 && index <= DOD_MAX_PLAYERS )
-			g_dod_joined[index] = g_dod_pending_team[index] = g_dod_weaponlist_resent[index] = 0;
+			g_dod_joined[index] = g_dod_pending_team[index] = g_dod_weaponlist_resent[index] = g_dod_japan_pick[index] = 0;
 		Dod_PlayerDisconnect( index );
 	}
 	CHalfLifeMultiplay::ClientDisconnected( pClient );
