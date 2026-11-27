@@ -33,9 +33,13 @@ SQ12_SH002 SQ12_SH007 SQ12_SH009'''.split())
 # (after shot, new shot, kind, length s): Tim, 27 Nov, "spectating a dog fighting game"
 SPECTATOR = [('SQ07_SH001', 'SQ07_SH101', 'strafe', 12.0), ('SQ07_SH008', 'SQ07_SH102', 'dogfight', 30.0),
              # ground spectators (Tim, 27 Nov: "see the dog fights as a spectator on the ground too")
-             ('SQ07_SH102', 'SQ07_SH103', 'ground_wheeler', 25.0), ('SQ07_SH103', 'SQ07_SH104', 'ground_harbour', 25.0)]
+             ('SQ07_SH102', 'SQ07_SH103', 'ground_wheeler', 25.0), ('SQ07_SH103', 'SQ07_SH104', 'ground_harbour', 25.0),
+             # 27 Nov second pass: hand-placed chase takes (air_spectator.TAKES), old map
+             ('SQ05_SH001', 'SQ05_SH101', 'take_kate', 26.0), ('SQ06_SH001', 'SQ06_SH101', 'take_val', 26.0),
+             ('SQ07_SH007', 'SQ07_SH105', 'take_haleiwa', 26.0), ('SQ10_SH009', 'SQ10_SH101', 'take_aakill', 25.0),
+             ('SQ11_SH005', 'SQ11_SH101', 'take_p36', 28.0)]
 GROUND = {   # camera at eye height where the shot casts stand on open ground; fight centre off to one side
-    'ground_wheeler': dict(cam=(2314.0, 430.0, 96.0), centre=(2900.0, 950.0, 380.0), gun=(2250.0, 380.0), ground=36.0),
+    'ground_wheeler': dict(cam=(2180.0, 260.0, 96.0), centre=(2700.0, 760.0, 360.0), gun=(2120.0, 220.0), ground=36.0),   # 27 Nov: clear of the hangar smoke
     'ground_harbour': dict(cam=(-1736.0, -1500.0, 68.0), centre=(-1150.0, -2000.0, 380.0), gun=(-1800.0, -1560.0), ground=8.0),
 }
 SPEC_CENTRE = (2700.0, 690.0, 650.0)    # over Wheeler in the v29 map (its airfield zone)
@@ -186,6 +190,9 @@ def main():
             seed = spec.pick_ground_seed(g['cam'], g['centre'], length)
             info = spec.write_ground_shot(a.out / 'cine', new, g['cam'], g['centre'], length, seed, gun_pos=g['gun'],
                                           ground_z=g['ground'], filmgc=True)
+        elif kind.startswith('take_'):
+            planes, fx = spec.TAKES[kind[5:]](length)
+            info = spec.write_path_shot(a.out / 'cine', new, planes, length, fx=fx, note=kind)
         else:
             info = spec.write_strafe_shot(a.out / 'cine', new, (1700.0, 150.0, 600.0), (2350.0, 500.0), length)
         print('spectator', new, kind, info)

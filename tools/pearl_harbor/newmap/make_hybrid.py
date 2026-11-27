@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[3]
 NOTES = Path.home() / 'Desktop/dodpt-gc/claude-cinematic-notes'
 SRC, NEW, DST = HERE / 'film-short', HERE / 'film-newmap', HERE / 'film-hybrid'
-MOVE = ['SQ10_SH001', 'SQ10_SH009']
+MOVE = ['SQ10_SH001', 'SQ10_SH009', 'SQ10_SH101']   # (the AA-kill take follows the debris shot)
 AFTER = 'SQ11_SH004'
 OLD, HARBOR = 'ph_full_attack', 'ph_full_attack_harbor'
 
@@ -37,10 +37,11 @@ def main():
     rows = list(csv.DictReader((DST / 'timeline.csv').open()))
     order = [r['shot'] for r in rows]
     if reorder:
-        for s in MOVE:
+        move = [s for s in MOVE if s in order]
+        for s in move:
             order.remove(s)
         i = order.index(AFTER) + 1
-        order[i:i] = MOVE
+        order[i:i] = move
         by = {r['shot']: r for r in rows}
         rows = [by[s] for s in order]
         with (DST / 'timeline.csv').open('w', newline='') as f:
