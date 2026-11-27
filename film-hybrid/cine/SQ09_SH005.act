@@ -1,0 +1,18 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+fx 2.098 explosion 597.4 290.3 64.3 0.56 2
+fx 3.789 explosion 524.1 282.0 64.3 0.43 1
+fx 5.481 explosion 627.1 343.4 64.3 0.43 1
+fx 7.173 explosion 570.0 300.0 64.3 0.43 1
+prop PH_AIR_SQ09_SH005_0 linear -x
+pkey 0.000 1547.2 1509.3 40.0 155.9
+pkey 10.150 634.4 1917.8 40.0 155.9
+prop PH_AIR_SQ09_SH005_1 linear -x
+pkey 0.000 1573.9 1596.9 40.0 155.9
+pkey 10.150 661.2 2005.4 40.0 155.9
+prop PH_AIR_SQ09_SH005_2 linear -x
+pkey 0.000 1756.3 1480.4 40.0 155.9
+pkey 10.150 843.6 1888.8 40.0 155.9
+prop PH_AIR_SQ09_SH005_3 linear -x
+pkey 0.000 1811.3 1568.7 40.0 155.9
+pkey 10.150 898.5 1977.2 40.0 155.9

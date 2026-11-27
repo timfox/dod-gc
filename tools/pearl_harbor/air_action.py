@@ -169,6 +169,9 @@ def plan_shot(shot, act_text, cam: Path, rng):
     sign = 1 if zlib.crc32(shot.encode()) & 1 else -1
     # the pass depth retime_to_radioplay.py fits to the lens: a plane keeps about the same size on screen
     lens_D = max(1000.0, min(4000.0, 700.0 / F.tx))
+    if shot in os.environ.get('PH_HARBOR_SHOTS', '').split(','):
+        # harbour map (1 unit = 1 m) with cards at 6x true size: passes 500-900 units out, not 1000-4000
+        lens_D = max(500.0, min(900.0, lens_D * 0.3))
     for g in P.get('groups', []):
         kind, shape, n, v, Dm = g[:5]
         passes = g[5] if len(g) > 5 else 1          # crossings of the frame

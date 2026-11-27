@@ -1,0 +1,14 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+prop PH_AIR_SQ09_SH002_0 linear -x
+pkey 0.000 1227.4 476.9 42.5 -105.1
+pkey 17.140 966.8 -488.4 42.5 -105.1
+prop PH_AIR_SQ09_SH002_1 linear -x
+pkey 0.000 1225.6 619.5 56.8 -105.1
+pkey 17.140 965.0 -345.7 56.8 -105.1
+prop PH_AIR_SQ09_SH002_2 linear -x
+pkey 0.000 1359.5 611.5 71.1 -105.1
+pkey 17.140 1098.9 -353.8 71.1 -105.1
+prop PH_AIR_SQ09_SH002_3 linear -x
+pkey 0.000 1374.6 778.8 85.4 -105.1
+pkey 17.140 1113.9 -186.4 85.4 -105.1

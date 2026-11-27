@@ -1,0 +1,17 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+prop PH_CROWD_SQ08_SH007_P01
+pkey 0.000 1556.2 517.2 61.0 107.4
+pkey 6.000 1556.2 517.2 61.0 107.4
+prop PH_CROWD_SQ08_SH007_P02
+pkey 0.000 1504.2 553.3 61.0 152.4
+pkey 6.000 1504.2 553.3 61.0 152.4
+prop PH_CROWD_SQ08_SH007_P03
+pkey 0.000 1577.6 608.6 61.0 197.4
+pkey 6.000 1577.6 608.6 61.0 197.4
+prop PH_CROWD_SQ08_SH007_P04
+pkey 0.000 1525.7 658.4 61.0 242.4
+pkey 6.000 1525.7 658.4 61.0 242.4
+fx 2.965 smoke 1514.8 561.2 73.1 0.51 2
+fx 5.506 smoke 1532.4 633.6 73.1 0.66 1
+fx 0.322 smoke 1536.0 588.0 11.0 0.60 3

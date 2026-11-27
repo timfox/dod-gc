@@ -28,6 +28,7 @@ SEG_FILES: dict[str, str] = {}
 SPLIT = None        # 'PHSEG<n>': the film changes to the harbour map at this segment (--newmap-split)
 HARBOR_MAP = 'ph_full_attack_harbor'
 SEG_CHUNK = 10
+CHANGES: dict = {}   # hybrid film: shot -> map it needs when the film arrives there (--map-change)
 
 def segment_chain(out: list[str]) -> list[str]:
     """Keep only one audio segment's shot aliases in memory at a time.
@@ -166,6 +167,36 @@ def patch_cfg(text: str, chain: str) -> str:
         i1 = next(i for i, l in enumerate(out) if l.startswith('// <<< film block'))
         keep = [l for l in out[i0 + 1:i1 - 1] if not l.startswith(('alias ', 'exec ', 'unalias '))]
         SEG_FILES['ph/harbor.cfg'] = '\n'.join(keep + [f'{SPLIT}_GO']) + '\n'
+    if CHANGES:
+        # Hybrid film (27 Nov, Tim: "New map for wide shots only"): the shot before each change ends
+        # into PHMAP_<shot>, which blanks the screen, points the game's listen-server config at
+        # ph/m_<shot>.cfg and changes level; that file repeats the film settings and goes on with
+        # whatever the hand-over was (the shot itself, or the next alias file's PHSEG).
+        i0 = next(i for i, l in enumerate(out) if l.startswith('// >>> film block'))
+        i1 = next(i for i, l in enumerate(out) if l.startswith('// <<< film block'))
+        settings = [l for l in out[i0 + 1:i1 - 1] if not l.startswith(('alias ', 'exec ', 'unalias ', 'cine_onend '))]
+        firsts = {}
+        for l in out:
+            m = re.match(r'alias (PHSEG\w+) "exec (ph/s\w+\.cfg); (SQ\d+_SH\d+)"$', l)
+            if m:
+                firsts[m.group(3)] = m.group(1)
+        targets = {shot: firsts.get(shot, shot) for shot in CHANGES}
+        hits = set()
+        for rel in list(SEG_FILES):
+            txt = SEG_FILES[rel]
+            for shot, tok in targets.items():
+                new = txt.replace(f'cine_onend {tok};', f'cine_onend PHMAP_{shot};')
+                if new != txt:
+                    hits.add(shot)
+                txt = new
+            SEG_FILES[rel] = txt
+        add = []
+        for shot, mp in CHANGES.items():
+            add.append(f'alias PHMAP_{shot} "set cine_holdload 1; lservercfgfile ph/m_{shot}.cfg; changelevel {mp}"')
+            SEG_FILES[f'ph/m_{shot}.cfg'] = '\n'.join(settings + [targets[shot]]) + '\n'
+        out = out[:i0 + 1] + add + out[i0 + 1:]
+        missing = set(CHANGES) - hits
+        assert not missing, f'map change shots with no hand-over found: {missing}'
     if os.environ.get('PH_CFG_EXTRA'):        # test switch: extra console lines at the top
         out = os.environ['PH_CFG_EXTRA'].split(';') + out
     if os.environ.get('PH_CFG_MARKERS'):
@@ -364,6 +395,9 @@ def main():
                     help='with --newmap: keep the v29 map and add the harbour map as ph_full_attack_harbor; '
                          'the film changes level at this segment hand-over (cine for later shots from --film)')
     ap.add_argument('--old-film', type=Path, help='with --newmap-split: rails for the shots before the change')
+    ap.add_argument('--map-change', action='append', default=[], metavar='SHOT:MAP',
+                    help='hybrid film: change to MAP (ph_full_attack or ph_full_attack_harbor) when the film reaches SHOT')
+    ap.add_argument('--boot-map', default=None, help='hybrid film: the map the disc boots into')
     ap.add_argument('--film-body', action='store_true',
                     help='US soldier with FilmGc asset-pack moves (timfox/film-gc mdl_film.py, my read-only clone): '
                          'core into the bootstrap pk3 as gc_studio/us-inf.mdl, its animation pack into models/player')
@@ -387,9 +421,12 @@ def main():
         v29_bsp = a.work / 'v29_ph_full_attack.bsp'
         shutil.copy2(dod / 'maps/ph_full_attack.bsp', v29_bsp)
         mapname = HARBOR_MAP            # the fleet renderer draws only on this map name (engine NM3+)
-        if not a.newmap_split:          # the whole film on the harbour map: boot straight into it
+        if not a.newmap_split and not a.map_change:          # the whole film on the harbour map: boot straight into it
             gc = (dod / 'gamecube.cfg').read_text()
             (dod / 'gamecube.cfg').write_text(gc.replace('listenserver ph_full_attack\n', f'listenserver {HARBOR_MAP}\n'))
+        if a.boot_map:
+            gc = (dod / 'gamecube.cfg').read_text()
+            (dod / 'gamecube.cfg').write_text(gc.replace('listenserver ph_full_attack\n', f'listenserver {a.boot_map}\n'))
         shutil.copy2(o / 'all-imposter-perspective/map/ph_full_attack.bsp', dod / f'maps/{mapname}.bsp')
         sys.path.insert(0, str(HERE / 'tools/pearl_harbor/newmap'))
         import graft
@@ -566,7 +603,7 @@ def main():
             if a.newmap:
                 print('  harbour map:', append_aircraft_views(dod / f'media/wt_{HARBOR_MAP}.gct'))
         print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
-        for bsp in ([dod / 'maps/ph_full_attack.bsp'] if (a.newmap_split or not a.newmap) else []) + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap else []):
+        for bsp in ([dod / 'maps/ph_full_attack.bsp'] if (a.newmap_split or a.map_change or not a.newmap) else []) + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap else []):
             n = stage_baked_aircraft(bsp, dict(x.split(':') for x in a.baked_aircraft))
             print('baked aircraft cards staged:', bsp.name, n)
             if air_planes:
@@ -580,8 +617,9 @@ def main():
         print('harbour aircraft scale', sc, by, graft.set_aircraft_scale(dod / f'maps/{HARBOR_MAP}.bsp', sc, by))
     global START; START = a.start
     global SPLIT; SPLIT = a.newmap_split
+    CHANGES.update(dict(x.split(':') for x in a.map_change))
     if crowd_fallen:
-        for bsp in ([dod / 'maps/ph_full_attack.bsp'] if (a.newmap_split or not a.newmap) else []) + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap else []):
+        for bsp in ([dod / 'maps/ph_full_attack.bsp'] if (a.newmap_split or a.map_change or not a.newmap) else []) + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap else []):
             print('crowd sprites set fallen:', bsp.name, cb.set_crowd_fallen(bsp, crowd_fallen))
     if a.start and not a.start_silent:  # make the named shot start its segment audio too, then kick it off
         seg_audio = None
@@ -613,8 +651,10 @@ def main():
                 data = jp_core                                      # the Japanese soldier's core
             if jp_skins and info.filename == 'gc_studio/axis-inft.mdl':
                 data = jp_skins
-            if a.newmap and not a.newmap_split and info.filename.lower() == 'gamecube.cfg':
+            if a.newmap and not a.newmap_split and not a.map_change and info.filename.lower() == 'gamecube.cfg':
                 data = data.replace(b'listenserver ph_full_attack\n', f'listenserver {HARBOR_MAP}\n'.encode())
+            if a.boot_map and info.filename.lower() == 'gamecube.cfg':
+                data = data.replace(b'listenserver ph_full_attack\n', f'listenserver {a.boot_map}\n'.encode())
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():

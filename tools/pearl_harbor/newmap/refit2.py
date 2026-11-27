@@ -80,6 +80,10 @@ PLAN = {
     'SQ10_SH010': ('Dry Dock', 'Nevada dock'), 'SQ12_SH005': ('Dry Dock', 'Nevada dock'),
     # harbour wides
     'SQ12_SH008': ('Ford Island', 'carrier'),
+    # aerial wides staged over the harbour for the hybrid cut (27 Nov)
+    'SQ09_SH002': ('Ford Island', 'north_shore'), 'SQ09_SH005': ('Ford Island', 'north_shore'),
+    'SQ11_SH001': ('Arizona', 'airfield'), 'SQ11_SH002': ('Ford Island', 'airfield'),
+    'SQ11_SH004': ('Ford Island', 'airfield'),
 }
 # the v29 zones with no place on the chart map (it covers the harbour, about 2.3 x 1.7 km)
 MISSING = {

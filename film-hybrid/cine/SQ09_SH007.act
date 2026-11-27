@@ -1,0 +1,6 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+fx 3.429 explosion 1591.9 561.7 64.3 0.56 2
+fx 6.286 explosion 1540.3 527.9 64.3 0.43 1
+fx 9.143 explosion 1565.3 580.2 64.3 0.43 1
+fx 12.000 explosion 1570.2 537.5 64.3 0.43 1

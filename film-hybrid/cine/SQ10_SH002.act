@@ -1,0 +1,12 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+fx 3.666 explosion 1198.8 696.2 64.3 0.56 2
+fx 6.621 explosion 1131.2 725.7 64.3 0.43 1
+fx 2.769 water 1180.0 718.4 5.5 0.37 2
+fx 4.739 water 1198.8 696.2 5.5 0.46 2
+fx 6.710 water 1159.6 745.7 5.5 0.55 2
+fx 8.680 water 1224.9 710.1 5.5 0.42 1
+fx 10.652 water 1131.2 725.7 5.5 0.37 1
+fx 12.623 water 1209.6 760.8 5.5 0.46 0
+fx 14.593 water 1148.8 681.2 5.5 0.55 0
+fx 1.153 water 1180.0 718.4 11.0 0.54 3
