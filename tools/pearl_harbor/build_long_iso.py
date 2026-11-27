@@ -221,6 +221,7 @@ def main():
     ap.add_argument('--baked-aircraft', action='append', default=[], metavar='SHOT:kate|val|zero',
                     help='use the already-baked Meshy aircraft sprite in this shot (repeatable)')
     ap.add_argument('--baked-aircraft-all', action='store_true', help='use the baked Kate/Val/Zero sprite in every aircraft shot (variant from the shot text)')
+    ap.add_argument('--ship-cards', action='append', default=[], help='KEY:SHOT ship impostor card (ship_impostors.SHIPS); repeatable')
     ap.add_argument('--aircraft-views', action='store_true', help='step D: append the 64-view aircraft impostor sets to the world texture pack (ARAM)')
     ap.add_argument('--dol', type=Path, help='package this DOL instead of the one inside the base ISO')
     ap.add_argument('--start-silent', action='store_true', help='with --start: do not start the segment audio on the start shot')
@@ -292,11 +293,22 @@ def main():
         for h in ('hud_layout', 'dodcross'):
             sp = dod / f'sprites/{h}.spr'
             sp.write_bytes(shrink_spr(sp.read_bytes(), HUD_SPRITE_SHRINK))
+        if a.ship_cards:
+            sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
+            import ship_impostors as si
+            pl = [tuple(x.split(':')) for x in a.ship_cards]
+            keys = sorted({k for k, _ in pl})
+            print('ship views appended:', si.append_views(dod / 'media/wt_ph_full_attack.gct', keys))
+            for k in keys:
+                (dod / f'sprites/ph_iv_{k}_8dir.spr').write_bytes(si.card_sprite(k))
+            print('ship proxy vertices sunk:', si.sink_proxies(dod / 'media/wd_ph_full_attack.gcd', keys))
         if a.aircraft_views:
             print('aircraft impostor views appended:', append_aircraft_views(dod / 'media/wt_ph_full_attack.gct'))
         print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
         n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
         print('baked aircraft cards staged:', n)
+        if a.ship_cards:
+            print('ship cards placed:', si.add_cards(dod / 'maps/ph_full_attack.bsp', [tuple(x.split(':')) for x in a.ship_cards]))
     global START; START = a.start
     if a.start and not a.start_silent:  # make the named shot start its segment audio too, then kick it off
         seg_audio = None
@@ -317,6 +329,11 @@ def main():
             data = zin.read(info)
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
+            if a.ship_cards and info.filename.lower() == 'media/wd_ph_full_attack.gcd':
+                # the bootstrap pk3 is searched first: its world DL is the one the engine draws
+                t = a.work / 'wd_pk3.gcd'; t.write_bytes(data)
+                print('ship proxy vertices sunk (pk3 world DL):', si.sink_proxies(t, sorted({x.split(':')[0] for x in a.ship_cards})))
+                data = t.read_bytes()
             zout.writestr(info, data, compress_type=info.compress_type)
     shutil.move(tmp, pk3)
     # rebuild the hybrid disc with the engine's builder, grafting the prepared tree as-is

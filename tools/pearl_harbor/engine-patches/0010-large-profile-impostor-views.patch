@@ -1,0 +1,37 @@
+--- a/ref/gx/r_sprite.c
++++ b/ref/gx/r_sprite.c
+@@ -170,6 +170,7 @@
+ {
+ 	static int cache_key[8], cache_tex[8], cache_next;
+ 	const char *v = Q_strstr( model->name, "ph_aircraft_" );
++	const qboolean large = !v && ( v = Q_strstr( model->name, "ph_iv_" )) != NULL;
+ 	char name[16];
+ 	vec3_t d;
+ 	float yaw, cx, cy, az, el;
+@@ -177,18 +178,23 @@
+ 
+ 	if( !v )
+ 		return tex;
+-	v += 12;
++	v += large ? 6 : 12;
+ 	VectorSubtract( RI.rvp.vieworigin, e->origin, d );
+ 	el = RAD2DEG( atan2f( d[2], sqrtf( d[0] * d[0] + d[1] * d[1] )));
+ 	yaw = DEG2RAD( e->angles[YAW] );
+ 	cx = d[0] * cosf( yaw ) + d[1] * sinf( yaw );
+ 	cy = d[1] * cosf( yaw ) - d[0] * sinf( yaw );
+ 	/* film props fly "linear -x": the nose is along -x of the entity's yaw */
+-	az = RAD2DEG( atan2f( cy, cx ));
++	az = RAD2DEG( large ? atan2f( -cy, -cx ) : atan2f( cy, cx ));
+ 	if( az < 0.0f )
+ 		az += 360.0f;
+ 	a = ((int)( az / 22.5f + 0.5f )) & 15;
+-	idx = el < -17.5f ? 97 + a : el < 10.0f ? a * 2 : el < 35.0f ? 32 + a * 2 : 64 + a * 2;
++	/* "large" capture profile (ships, buildings): 16 headings at 0/20/50
++	 * degrees in 0-47, 14 at -35 degrees in 49-62 */
++	if( large )
++		idx = el < -17.5f ? 49 + ((int)( az / ( 360.0f / 14.0f ) + 0.5f )) % 14 : el < 10.0f ? a : el < 35.0f ? 16 + a : 32 + a;
++	else
++		idx = el < -17.5f ? 97 + a : el < 10.0f ? a * 2 : el < 35.0f ? 32 + a * 2 : 64 + a * 2;
+ 	key = ( v[0] << 16 ) | ( v[1] << 8 ) | idx;
+ 	for( k = 0; k < 8; k++ )
+ 		if( cache_key[k] == key )
