@@ -1216,7 +1216,7 @@ static void test_imperial_japan(void)
 	/* a Japanese player is still on the Axis side for the rules */
 	assert(Dod_GetPlayer(3)->team == DOD_TEAM_AXIS);
 	/* the pack's files map to Japan copies; anything else is unchanged */
-	assert(!strcmp(Dod_JapanAsset("models/v_98k.mdl"), "models/jp_v_98k.mdl"));
+	assert(!strcmp(Dod_JapanAsset("models/v_98k.mdl"), "models/v_98k_jp.mdl"));
 	assert(!strcmp(Dod_JapanAsset("weapons/kar_shoot.wav"), "weapons/jp/kar_shoot.wav"));
 	assert(!strcmp(Dod_JapanAsset("player/gerattack.wav"), "player/jp/gerattack.wav"));
 	assert(!strcmp(Dod_JapanAsset("models/v_panzerschreck.mdl"), "models/v_panzerschreck.mdl"));
@@ -1225,18 +1225,18 @@ static void test_imperial_japan(void)
 	assert(Dod_JapanAssetCount() > 90 && Dod_JapanAssetSource(Dod_JapanAssetCount()) == NULL && Dod_JapanAssetSource(-1) == NULL);
 	for (i = 0; i < Dod_JapanAssetCount(); i++) {
 		const char *src = Dod_JapanAssetSource(i), *jp = Dod_JapanAsset(src);
-		assert(src && jp && strcmp(src, jp) && (strstr(jp, "jp/") || strstr(jp, "models/jp_")));
+		assert(src && jp && strcmp(src, jp) && (strstr(jp, "jp/") || strstr(jp, "_jp.mdl")));
 	}
 	/* Japanese and German Axis players draw different kits */
 	assert(Dod_SelectPlayerClass(3, DOD_CLASS_RIFLEMAN) && Dod_SelectPlayerClass(4, DOD_CLASS_RIFLEMAN));
 	assert(Dod_GetWeaponModels(3, DOD_MODEL_AUTOMATIC, &view, &player_model));
-	assert(!strcmp(view, "models/jp_v_98k.mdl") && !strcmp(player_model, "models/jp_p_k98.mdl"));
+	assert(!strcmp(view, "models/v_98k_jp.mdl") && !strcmp(player_model, "models/p_k98_jp.mdl"));
 	assert(Dod_GetWeaponModels(4, DOD_MODEL_AUTOMATIC, &view, &player_model));
 	assert(!strcmp(view, "models/v_98k.mdl") && !strcmp(player_model, "models/p_k98.mdl"));
 	assert(Dod_GetWeaponModels(3, DOD_MODEL_MELEE, &view, &player_model));
-	assert(!strcmp(view, "models/jp_v_spade.mdl") && !strcmp(player_model, "models/jp_p_spade.mdl"));
+	assert(!strcmp(view, "models/v_spade_jp.mdl") && !strcmp(player_model, "models/p_spade_jp.mdl"));
 	assert(Dod_GetWeaponModels(3, DOD_MODEL_GRENADE, &view, &player_model));
-	assert(!strcmp(view, "models/jp_v_stick.mdl") && !strcmp(player_model, "models/jp_p_stick.mdl"));
+	assert(!strcmp(view, "models/v_stick_jp.mdl") && !strcmp(player_model, "models/p_stick_jp.mdl"));
 	assert(!strcmp(Dod_PlayerAsset(3, "weapons/mp40_shoot.wav"), "weapons/jp/mp40_shoot.wav"));
 	assert(!strcmp(Dod_PlayerAsset(4, "weapons/mp40_shoot.wav"), "weapons/mp40_shoot.wav"));
 	/* the body uses the Axis infantry layout */

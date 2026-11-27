@@ -210,7 +210,7 @@ int Dod_GetWeaponModels(int player_index, DodWeaponModelKind kind,
  * (Axis spawns, objectives, score and class limits, the same gun stats) and wears the Japan conversion pack
  * (assets/pearl_harbor/source_art/dod_jp_skins): its body, Arisaka, Type 100, Nambu, katana and grenade models, its gun
  * sounds and its voice. The pack's files are the retail Axis names, so they go on the disc under other names
- * ("models/v_98k.mdl" -> "models/jp_v_98k.mdl", "player/gerattack.wav" -> "player/jp/gerattack.wav") and the German Axis
+ * ("models/v_98k.mdl" -> "models/v_98k_jp.mdl", "player/gerattack.wav" -> "player/jp/gerattack.wav") and the German Axis
  * keep their own kit. */
 #define DOD_JAPAN_BODY "jp-inf"
 void Dod_SetJapanEnabled(int on);

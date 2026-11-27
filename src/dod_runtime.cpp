@@ -1951,6 +1951,14 @@ static void DodGC_ManageWeaponBoxes( void )
 					if( item )
 						Dod_WeaponWorldModel( Dod_FindWeaponDef( STRING( item->pev->classname ) ), model, sizeof( model ) );
 				}
+				/* A Japanese player's dropped gun is the pack's world model (the box's owner is who dropped it). */
+				if( model[0] && !FNullEnt( box->v.owner ) && Dod_PlayerIsJapan( ENTINDEX( box->v.owner ) ) ) {
+					const char *japan = Dod_JapanAsset( model );
+					if( japan != model ) {
+						strncpy( model, japan, sizeof( model ) - 1 );
+						model[sizeof( model ) - 1] = '\0';
+					}
+				}
 				if( model[0] ) {
 					PRECACHE_MODEL( model );
 					SET_MODEL( box, model );

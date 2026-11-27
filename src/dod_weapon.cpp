@@ -446,7 +446,8 @@ void CDodWeapon::WeaponIdle( void )
 	m_pPlayer->GetAutoaimVector( AUTOAIM_5DEGREES );
 	if( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
 		return;
-	SendWeaponAnim( m_iClip > 0 ? DODW_ANIM_IDLE : DODW_ANIM_IDLE_EMPTY );
+	/* The Japan pack's guns have no empty idle (its MP40 slot holds a third shot there, its StG44 none): the plain idle. */
+	SendWeaponAnim( m_iClip > 0 || ( m_pPlayer && Dod_PlayerIsJapan( m_pPlayer->entindex() ) ) ? DODW_ANIM_IDLE : DODW_ANIM_IDLE_EMPTY );
 	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 10.0f;
 }
 

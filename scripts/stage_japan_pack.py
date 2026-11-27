@@ -4,9 +4,10 @@
 The pack (assets/pearl_harbor/source_art/dod_jp_skins/dod) is a conversion that ships under the retail Axis file
 names. Copied over the retail files it would turn every Axis soldier Japanese; the port keeps the German Axis and
 offers Imperial Japan as its own side (src/dod_game.c, Dod_JapanAsset), so the files go under other names instead
-(models get a jp_ prefix because the GameCube engine mirrors studio models by file name, gc_studio/<name>.mdl):
+(models get a _jp suffix: the GameCube engine mirrors studio models by file name, gc_studio/<name>.mdl, and tells
+view and player weapon models apart by their v_ / p_ prefix):
 
-  models/v_98k.mdl                     -> models/jp_v_98k.mdl
+  models/v_98k.mdl                     -> models/v_98k_jp.mdl
   sound/weapons/kar_shoot.wav          -> sound/weapons/jp/kar_shoot.wav
   sound/player/gerattack.wav           -> sound/player/jp/gerattack.wav
   models/player/axis-inf/axis-inf.mdl  -> models/player/jp-inf/jp-inf.mdl (and the T texture file)
@@ -71,7 +72,7 @@ def copy_model(src: Path, dst: Path, decimator) -> bool:
 def pack_assets(game_c: Path) -> list[tuple[str, str]]:
 	"""(retail path, jp path) pairs, model paths from the game dir, sound paths from sound/."""
 	text = game_c.read_text()
-	pairs = [("models/" + name, "models/jp_" + name) for name in MODEL_ENTRY.findall(text)]
+	pairs = [(f"models/{stem}.mdl", f"models/{stem}_jp.mdl") for stem in MODEL_ENTRY.findall(text)]
 	for directory, name in ENTRY.findall(text):
 		pairs.append((directory + name, directory + "jp/" + name))
 	if not pairs:
@@ -115,7 +116,7 @@ def remove(lean: Path, pairs: list[tuple[str, str]]) -> int:
 	removed = 0
 	for _, jp in pairs:
 		path = lean / disc_path(jp)
-		if jp.startswith("models/jp_") and path.is_file():
+		if jp.endswith("_jp.mdl") and path.is_file():
 			path.unlink()
 			removed += 1
 	folders = {(lean / disc_path(jp)).parent for _, jp in pairs} | {lean / "models/player" / JAPAN_BODY}
