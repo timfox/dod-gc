@@ -266,10 +266,14 @@ def main():
             air_shots = [x for x in json.load(open(HERE / 'data/pearl_harbor/aircraft_cards_v29.json')) if x in seg]
             for x in air_shots:
                 if x not in aa.PLANS:
-                    aa.AUTO[x] = aa.auto_plan(x, ' '.join(str(sj.get(x, {}).get(k, '')) for k in ('title', 'action_reference')), seg[x])
+                    aa.AUTO[x] = aa.auto_plan(x, ' '.join(str(sj.get(x, {}).get(k, '')) for k in ('title', 'action_reference')), seg[x],
+                                              ' explosion ' in (cine / f'{x}.act').read_text())
         for s_ in air_shots:
             air_planes[s_], nfx = aa.apply(cine / f'{s_}.act', cine / f'{s_}.cam', s_)
             print('air action', s_, len(air_planes[s_]), 'aircraft,', nfx, 'fx')
+        if any(k == 'puff' for v in air_planes.values() for _, k in v):
+            import air_dogfight
+            (dod / 'sprites/ph_trail_puff.spr').write_bytes(air_dogfight.puff_sprite())
         if any(k == 'p40' for v in air_planes.values() for _, k in v):
             EXTRA_VIEW_SETS['p4'] = P40_VIEWS
             (dod / 'sprites/ph_aircraft_p40_8dir.spr').write_bytes(aa.p40_sprite(ZOO / P40_VIEWS[0] / 'frames' / '04.png'))

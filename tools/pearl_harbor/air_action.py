@@ -27,8 +27,11 @@ import struct
 import zlib
 from pathlib import Path
 
+FX_BUDGET = 440           # fx lines per cast, all kinds (engine cap 512)
 FLAK_MIN_Z = 640.0       # ground is at or under ~90 here; 512-unit snap distance plus margin
 GROUND_Z = 80.0          # tracer ends and gun positions (dirt / water puffs snap to the real ground)
+PUFF_MODEL = 'sprites/ph_trail_puff.spr'
+PUFF_SCALE = 2.2          # 32 px puff: about 70 units across
 SPRITE = {'kate': 'kate', 'val': 'val', 'zero': 'zero', 'p40': 'p40'}
 
 # Pilot plans. Historically: Kates level-bombed in vees from about 3,000 m; Vals rolled in one
@@ -42,13 +45,16 @@ PLANS = {
     'SQ07_SH001': dict(groups=[('zero', 'echelon', 3, 0.05, 0.8, 2, 3.0)], strafe=True, aa='light'),
     'SQ09_SH004': dict(groups=[('kate', 'vee', 3, 0.55, 1.2), ('val', 'dive', 3, 0.8, 0.9, 1, 3.5)],
                        aa='heavy', flak='heavy'),
-    'SQ07_SH008': dict(dogfight=2),
+    # dogfights only where they are documented: the Haleiwa P-40Bs (Welch, Taylor) over Wheeler and
+    # Ewa; air_dogfight.py scripts the manoeuvres, bursts, the hit and the fall
+    'SQ07_SH008': dict(engagement='haleiwa', depth=0.5),
+    'SQ07_SH007': dict(engagement='takeoff', depth=0.8),
 }
 PILOT = list(PLANS)
 AUTO = {}          # filled by the builder from auto_plan() for roll-out shots
 
 
-def auto_plan(shot: str, text: str, segment: int) -> dict:
+def auto_plan(shot: str, text: str, segment: int, has_expl: bool = False) -> dict:
     """Roll-out plan for an aircraft shot from its title and action text (data/pearl_harbor/shots.json)
     and its radio-play segment (3 launch ... 8 second wave and after). AA is none before the attack
     (segments 3-4), light in the first wave (5-7) and heavy in the second (8)."""
@@ -62,12 +68,16 @@ def auto_plan(shot: str, text: str, segment: int) -> dict:
     if any(w in t for w in ('dogfight', 'engagement')):
         return dict(dogfight=2)
     if 'american fighter' in t or 'friendly fighter' in t:
-        return dict(dogfight=1, aa=None)
+        return dict(engagement='takeoff', depth=0.8)
     if 'strafing' in t or 'strafe' in t or 'firing into' in t:
         return dict(groups=[('zero', 'echelon', 3, 0.05, 0.8, 2, 3.0)], strafe=True, aa=aa)
     if 'dive' in t or 'val' in t or 'd3a' in t:
+        if has_expl:
+            return dict(divebomb=3, aa=aa, flak=flak)
         return dict(groups=[('val', 'dive', 3, 0.8, 0.9, 1, 3.5)], aa=aa, flak=flak)
     if 'torpedo' in t:
+        if has_expl:
+            return dict(torpedo=3, aa=aa, flak=None)
         return dict(groups=[('kate', 'echelon', 3, -0.35, 1.0, 1, None)], aa=aa, flak=flak)
     if any(w in t for w in ('level', 'high bomber', 'bombers')):
         return dict(groups=[('kate', 'vee', 3, 0.55, 1.4), ('kate', 'vee', 3, 0.4, 1.6)], aa=aa, flak=flak)
@@ -203,6 +213,23 @@ def plan_shot(shot, act_text, cam: Path, rng):
                 keys += [(min(ta + lag, end), (a[0] + ox, a[1] + oy, a[2] + up)),
                          (min(tb + lag, end), (b[0] + ox, b[1] + oy, b[2] + up))]
             planes.append(Plane(kind, keys))
+    for kind, mode, wps in P.get('raw', []):      # test switch: aircraft by screen waypoints
+        planes.append(Plane(kind, [(t, F.world(h, v, lens_D * m)) for t, h, v, m in wps], mode))
+    if P.get('divebomb') or P.get('torpedo'):
+        import air_attack as att
+        if P.get('divebomb'):
+            pl_a, fx_a = att.divebomb(F, end, act_text, sign, rng, Plane, P['divebomb'])
+        else:
+            pl_a, fx_a = att.torpedo(F, end, act_text, sign, rng, Plane, P['torpedo'])
+        planes += pl_a
+        fx += fx_a
+    if P.get('engagement'):
+        import air_dogfight as adf
+        planes_e, fx_e, puffs = adf.build(F, end, lens_D * P.get('depth', 0.6), sign, P['engagement'], rng, Plane)
+        planes += planes_e
+        fx += fx_e
+        for ks in puffs:
+            planes.append(Plane('puff', ks, 'linear'))
     if P.get('dogfight'):
         D = lens_D * 0.5
         T = end
@@ -232,7 +259,7 @@ def plan_shot(shot, act_text, cam: Path, rng):
                         a, b = p4.at(t), ze.at(t + 0.1)
                         fx.append((t, 'fx %.3f tracer %.1f %.1f %.1f %.1f %.1f %.1f 3' % (t, *a, *b)))
     for pl in planes:                     # nothing flies into the ground except a diving Val
-        if pl.kind != 'val':
+        if pl.kind != 'val' and pl.mode != 'spline' and pl.kind != 'puff':
             pl.keys = [(t, (p[0], p[1], max(p[2], 170.0))) for t, p in pl.keys]
     if P.get('strafe'):
         for pl, leg in [(pl, k) for pl in planes for k in range(0, len(pl.keys) - 1, 2)]:
@@ -283,6 +310,16 @@ def apply(act: Path, cam: Path, shot: str):
     rng = random.Random(zlib.crc32(shot.encode()))
     text = act.read_text()
     planes, fx, end = plan_shot(shot, text, cam, rng)
+    # DOD_FILM_MAX_FX is 512 per cast and a cast over it does not load at all: keep the shot's own
+    # fx and thin the new ones evenly (tracers first) to fit under FX_BUDGET
+    own = sum(1 for l in text.splitlines() if l.startswith('fx '))
+    room = max(0, FX_BUDGET - own)
+    if len(fx) > room:
+        keep_other = [f for f in fx if ' tracer ' not in f[1]][:room]
+        tr = [f for f in fx if ' tracer ' in f[1]]
+        n = room - len(keep_other)
+        step = len(tr) / n if n > 0 else 0
+        fx = sorted(keep_other + ([tr[int(i * step)] for i in range(n)] if n > 0 else []))
     lines, skip = [], False
     for l in text.splitlines():
         w = l.split()
@@ -329,13 +366,17 @@ def stage_bsp(bsp: Path, shot_planes: dict) -> int:
             continue
         proto = have[min(have)]
         for i, kind in planes:
-            model = f'sprites/ph_aircraft_{SPRITE[kind]}_8dir.spr'
+            model = PUFF_MODEL if kind == 'puff' else f'sprites/ph_aircraft_{SPRITE[kind]}_8dir.spr'
             if i in have:
                 nb = re.sub(r'"model"\s+"[^"]*"', f'"model" "{model}"', have[i])
-                ents = ents.replace(have[i], nb, 1)
             else:
                 nb = re.sub(r'"model"\s+"[^"]*"', f'"model" "{model}"', proto)
                 nb = re.sub(r'"targetname"\s+"[^"]*"', f'"targetname" "PH_AIR_{shot}_{i}"', nb)
+            if kind == 'puff':
+                nb = re.sub(r'"scale"\s+"[^"]*"', '"scale" "%.2f"' % PUFF_SCALE, nb)
+            if i in have:
+                ents = ents.replace(have[i], nb, 1)
+            else:
                 add.append(nb)
             n += 1
         for i in have:                      # cards the new plan does not use: off the shot

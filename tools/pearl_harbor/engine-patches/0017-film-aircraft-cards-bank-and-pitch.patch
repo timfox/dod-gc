@@ -1,0 +1,87 @@
+--- a/ref/gx/r_sprite.c
++++ b/ref/gx/r_sprite.c
+@@ -207,6 +207,51 @@
+ }
+ #endif
+ 
++#if XASH_GAMECUBE
++/* Pearl Harbor film: in-plane roll for an aircraft card (ph_aircraft_*, nose along -x). The baked
++ * views are level flight, so the card is turned on screen: by its climb or dive where the camera
++ * sees it side-on, and by a bank from its turn rate where the camera sees it from behind or ahead.
++ * The server sends roll 0 (game DLL), so the bank comes from the yaw rate seen here, per entity. */
++static __attribute__((noinline, optimize( "Os" ))) int R_GCFilmCardRoll( const cl_entity_t *e, const model_t *model, float *angle )
++{
++	static float last_yaw[64], last_time[64], bank[64];
++	vec3_t fwd;
++	float yaw, climb, dt, rate, side, toward, d;
++	int k;
++
++	if( !Q_strstr( model->name, "ph_aircraft_" ))
++		return 0;
++	k = e->index & 63;
++	yaw = e->angles[YAW];
++	climb = e->angles[PITCH];
++	dt = (float)gp_cl->time - last_time[k];
++	if( dt > 0.0f && dt < 0.5f )
++	{
++		d = yaw - last_yaw[k];
++		while( d > 180.0f ) d -= 360.0f;
++		while( d < -180.0f ) d += 360.0f;
++		rate = d / dt;	/* degrees per second, + = turning left */
++		/* bank into the turn (left turn: left wing down), eased so it does not snap */
++		d = -1.5f * rate;
++		if( d > 70.0f ) d = 70.0f;
++		if( d < -70.0f ) d = -70.0f;
++		bank[k] += ( d - bank[k] ) * ( dt * 4.0f > 1.0f ? 1.0f : dt * 4.0f );
++	}
++	else if( dt != 0.0f )
++		bank[k] = 0.0f;
++	last_yaw[k] = yaw;
++	last_time[k] = (float)gp_cl->time;
++	/* nose direction (-x of the yaw) against the view axes */
++	fwd[0] = -cosf( DEG2RAD( yaw ));
++	fwd[1] = -sinf( DEG2RAD( yaw ));
++	fwd[2] = 0.0f;
++	side = DotProduct( fwd, RI.vright );		/* +1: nose points screen-right */
++	toward = DotProduct( fwd, RI.vforward );	/* +1: flying away, we see the tail */
++	*angle = climb * side - bank[k] * toward;
++	return 1;
++}
++#endif
++
+ void R_DrawSpriteModel( cl_entity_t *e )
+ {
+ #if XASH_GAMECUBE
+@@ -308,6 +353,21 @@
+ 	// automatically roll parallel sprites if requested
+ 	if( e->angles[ROLL] != 0.0f && type == SPR_FWD_PARALLEL )
+ 		type = SPR_FWD_PARALLEL_ORIENTED;
++#if XASH_GAMECUBE
++	{
++		float film_roll;
++		if( R_GCFilmCardRoll( e, model, &film_roll ))
++		{
++			type = -1;	/* film aircraft card: handled below */
++			SinCos( film_roll * ( M_PI2 / 360.0f ), &sr, &cr );
++			for( int i = 0; i < 3; i++ )
++			{
++				v_right[i] = ( RI.vright[i] * cr + RI.vup[i] * sr );
++				v_up[i] = RI.vright[i] * -sr + RI.vup[i] * cr;
++			}
++		}
++	}
++#endif
+ 
+ 	switch( type )
+ 	{
+@@ -344,6 +404,10 @@
+ 			v_up[i] = RI.vright[i] * -sr + RI.vup[i] * cr;
+ 		}
+ 		break;
++#if XASH_GAMECUBE
++	case -1:	/* film aircraft card: v_right / v_up already set */
++		break;
++#endif
+ 	case SPR_FWD_PARALLEL: // normal sprite
+ 	default:
+ 		VectorCopy( RI.vright, v_right );
