@@ -1,24 +1,24 @@
 act 1
 // Exported from Maya; timestamps match the paired .cam shot.
 actor crew_01 allies none 3
-key 0.000 1545.5 545.8 20.0 39.9 stand
-key 18.420 1542.5 556.2 20.0 39.9 stand
+key 0.000 1565.3 556.2 20.0 69.9 stand
+key 18.420 1557.5 563.7 20.0 69.9 stand
 actor crew_02 allies none 2
-key 0.000 1555.6 554.3 20.0 39.9 stand
-key 18.420 1552.6 564.7 20.0 39.9 stand
-fx 3.808 explosion 1564.6 593.2 64.3 0.56 2
-fx 6.877 explosion 1505.2 549.4 64.3 0.43 1
-fx 9.947 explosion 1563.8 654.2 64.3 0.43 1
+key 0.000 1569.8 568.6 20.0 69.9 stand
+key 18.420 1562.1 576.1 20.0 69.9 stand
+fx 3.808 explosion 1558.1 606.8 64.3 0.56 2
+fx 6.877 explosion 1528.7 539.2 64.3 0.43 1
+fx 9.947 explosion 1527.0 659.2 64.3 0.43 1
 fx 13.018 explosion 1536.0 588.0 64.3 0.43 1
 prop PH_AIR_SQ09_SH006_0 linear -x
-pkey 0.000 503.7 730.0 66.3 42.9
-pkey 18.420 1236.3 1410.5 66.3 42.9
+pkey 0.000 571.0 194.8 66.3 72.9
+pkey 18.420 865.2 1150.5 66.3 72.9
 prop PH_AIR_SQ09_SH006_1 linear -x
-pkey 0.000 511.6 842.0 80.5 42.9
-pkey 18.420 1244.3 1522.6 80.5 42.9
+pkey 0.000 521.9 295.8 80.5 72.9
+pkey 18.420 816.1 1251.5 80.5 72.9
 prop PH_AIR_SQ09_SH006_2 linear -x
-pkey 0.000 683.4 861.3 94.8 42.9
-pkey 18.420 1416.1 1541.9 94.8 42.9
+pkey 0.000 661.0 398.5 94.8 72.9
+pkey 18.420 955.2 1354.1 94.8 72.9
 prop PH_AIR_SQ09_SH006_3 linear -x
-pkey 0.000 714.8 996.0 109.1 42.9
-pkey 18.420 1447.4 1676.5 109.1 42.9
+pkey 0.000 620.8 530.7 109.1 72.9
+pkey 18.420 915.1 1486.4 109.1 72.9

@@ -1,26 +1,26 @@
 act 1
 // Exported from Maya; timestamps match the paired .cam shot.
 actor crew_01 allies none 3
-key 0.000 1354.6 294.5 20.0 39.9 stand
-key 6.000 1353.7 297.6 20.0 39.9 stand
+key 0.000 931.3 437.1 20.0 114.9 stand
+key 6.000 928.1 437.1 20.0 114.9 stand
 actor crew_02 allies none 2
-key 0.000 1364.7 302.9 20.0 39.9 stand
-key 6.000 1363.8 306.0 20.0 39.9 stand
+key 0.000 925.8 449.1 20.0 114.9 stand
+key 6.000 922.5 449.0 20.0 114.9 stand
 actor crew_03 allies none 1
-key 0.000 1374.8 311.4 20.0 39.9 stand
-key 6.000 1373.9 314.5 20.0 39.9 stand
+key 0.000 920.2 461.1 20.0 114.9 stand
+key 6.000 917.0 461.0 20.0 114.9 stand
 actor crew_04 allies none 0
-key 0.000 1385.0 319.8 20.0 39.9 stand
-key 6.000 1384.1 323.0 20.0 39.9 stand
+key 0.000 914.7 473.0 20.0 114.9 stand
+key 6.000 911.4 473.0 20.0 114.9 stand
 prop PH_CROWD_SQ12_SH006_P01
-pkey 0.000 1309.3 272.4 61.0 62.4
-pkey 6.000 1309.3 272.4 61.0 62.4
+pkey 0.000 941.0 387.7 61.0 137.4
+pkey 6.000 941.0 387.7 61.0 137.4
 prop PH_CROWD_SQ12_SH006_P02
-pkey 0.000 1298.1 334.6 61.0 107.4
-pkey 6.000 1298.1 334.6 61.0 107.4
+pkey 0.000 877.9 393.0 61.0 182.4
+pkey 6.000 877.9 393.0 61.0 182.4
 prop PH_CROWD_SQ12_SH006_P03
-pkey 0.000 1389.0 321.8 61.0 152.4
-pkey 6.000 1389.0 321.8 61.0 152.4
+pkey 0.000 913.8 477.5 61.0 227.4
+pkey 6.000 913.8 477.5 61.0 227.4
 prop PH_CROWD_SQ12_SH006_P04
-pkey 0.000 1387.7 393.7 61.0 197.4
-pkey 6.000 1387.7 393.7 61.0 197.4
+pkey 0.000 844.0 494.8 61.0 272.4
+pkey 6.000 844.0 494.8 61.0 272.4

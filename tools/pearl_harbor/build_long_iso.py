@@ -150,7 +150,7 @@ def patch_cfg(text: str, chain: str) -> str:
             m = re.match(r'alias (%s) "(.*)"$' % SPLIT, l)
             if m:
                 out[i] = f'alias {SPLIT}_GO "{m.group(2)}"'
-                out.insert(i + 1, f'alias {SPLIT} "lservercfgfile ph/harbor.cfg; changelevel {HARBOR_MAP}"')
+                out.insert(i + 1, f'alias {SPLIT} "set cine_holdload 1; lservercfgfile ph/harbor.cfg; changelevel {HARBOR_MAP}"')
                 hit = True
                 break
         assert hit, 'no ' + SPLIT

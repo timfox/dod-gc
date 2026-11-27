@@ -31,10 +31,13 @@ def chart(px, py):
 
 
 # subjects on the chart map (world units)
+# the fleet renderer's berths (ref/gx/fleet_berths.h, Codex's fleet build): where each ship is drawn
+BERTHS = [(750.0, -306.0), (1540.0, 320.0), (696.0, -582.0), (1536.0, 588.0), (1390.0, -300.0), (732.0, -84.0),
+          (999.0, 138.0), (1050.0, 90.0), (1188.0, 288.0), (1242.0, 240.0), (1413.0, 390.0)]
 SUBJECTS = {
-    'Arizona': (1365.0, 435.0), 'Oklahoma': (1050.0, 90.0), 'West Virginia': (1242.0, 240.0),
-    'California': (732.0, -84.0), 'Nevada': (1536.0, 588.0), 'Maryland': chart(2433, 1014),
-    'Tennessee': chart(2496, 964), 'Ford Island': (570.0, 300.0), 'Luke Field': chart(2222, 966),
+    'Arizona': (1540.0, 320.0), 'Oklahoma': (1050.0, 90.0), 'West Virginia': (1242.0, 240.0),
+    'California': (732.0, -84.0), 'Nevada': (1536.0, 588.0), 'Maryland': (999.0, 138.0),
+    'Tennessee': (1188.0, 288.0), 'Ford Island': (570.0, 300.0), 'Luke Field': chart(2222, 966),
     'Dry Dock': (690.0, -870.0), 'Navy Yard piers': chart(2490, 1270), 'North bank': chart(2500, 420),
 }
 # v29 anchors: the ships on its straight Battleship Row and the centres of its staged zones
@@ -91,6 +94,7 @@ MISSING = {
     'SQ07_SH103': 'Wheeler Field (ground spectator)',
 }
 Z_FLOOR = 40.0
+ORBIT = {}
 AIM, AIM_NEAR, AIM_FAR, SUBJECT_Z, MAX_PITCH = True, 480.0, 1500.0, 15.0, 14.0   # every key looks at the subject
 
 
@@ -135,6 +139,30 @@ def fx_z(v):
     return max(Z_FLOOR, v * SCALE) if v > 60 else max(0.0, v * SCALE)
 
 
+def intruders(cams, subject_xy):
+    """How badly other ships crowd the view: a ship nearer than the subject and inside the lens, or
+    any ship within 320 units of the camera (the fleet's low tiers show as grey silhouettes up close)."""
+    bad = 0.0
+    for x, y, yaw in cams:
+        ds = math.dist((x, y), subject_xy)
+        for b in BERTHS:
+            if math.dist(b, subject_xy) < 60.0:
+                continue
+            d = math.dist((x, y), b)
+            ang = abs((math.degrees(math.atan2(b[1] - y, b[0] - x)) - yaw + 180.0) % 360.0 - 180.0)
+            if d < 320.0:
+                bad += 3.0
+            elif d < ds * 0.9 and ang < 34.0:
+                bad += 1.0
+    return bad / max(1, len(cams))
+
+
+def orbit(x, y, c, deg):
+    r = math.radians(deg)
+    dx, dy = x - c[0], y - c[1]
+    return c[0] + dx * math.cos(r) - dy * math.sin(r), c[1] + dx * math.sin(r) + dy * math.cos(r)
+
+
 def refit_shot(src: Path, dst: Path, shot: str):
     subject, anchor = PLAN[shot]
     cam_lines = (src / f'{shot}.cam').read_text().splitlines()
@@ -162,8 +190,33 @@ def refit_shot(src: Path, dst: Path, shot: str):
             w[2], w[3], w[4] = '%.1f' % x, '%.1f' % y, '%.1f' % z
             l = ' '.join(w)
         out.append(l)
+    if AIM:                                 # turn the whole rail about the subject to clear the other ships
+        sxy = SUBJECTS[subject]
+        rows = [l.split() for l in out]
+        keys_ = [(float(w[2]), float(w[3])) for w in rows if w and w[0] == 'key']
+        best = None
+        for deg in sorted(range(-180, 181, 15), key=abs):
+            cams = []
+            for x, y in keys_:
+                nx, ny = orbit(x, y, sxy, deg)
+                cams.append((nx, ny, math.degrees(math.atan2(sxy[1] - ny, sxy[0] - nx))))
+            score = intruders(cams, sxy) + abs(deg) / 900.0
+            if best is None or score < best[0]:
+                best = (score, deg)
+        deg = best[1]
+        for w in rows:
+            if w and w[0] == 'key':
+                nx, ny = orbit(float(w[2]), float(w[3]), sxy, deg)
+                w[2], w[3] = '%.1f' % nx, '%.1f' % ny
+                w[6] = '%.2f' % math.degrees(math.atan2(sxy[1] - ny, sxy[0] - nx))
+        out = [' '.join(w) if w and w[0] == 'key' else l for w, l in zip(rows, out)]
+        ORBIT[shot] = deg
     (dst / f'{shot}.cam').write_text('\n'.join(out) + '\n')
     out = []
+    rot = ORBIT.get(shot, 0)
+    sxy = SUBJECTS[subject]
+    base_xy = xy
+    xy = lambda x, y: orbit(*base_xy(x, y), sxy, rot)
     for l in (src / f'{shot}.act').read_text().splitlines():
         w = l.split()
         if w and w[0] in ('key', 'pkey'):
@@ -171,10 +224,10 @@ def refit_shot(src: Path, dst: Path, shot: str):
             z = float(w[4])
             w[2], w[3], w[4] = '%.1f' % x, '%.1f' % y, '%.1f' % (cast_z(z) if w[0] == 'key' else cam_z(z))
             if w[0] == 'key' and w[5] != '-':
-                w[5] = '%.1f' % (float(w[5]) + ROW_DEG)
+                w[5] = '%.1f' % (float(w[5]) + ROW_DEG + rot)
             elif w[0] == 'pkey' and len(w) > 5 and w[5] not in ('-',):
                 try:
-                    w[5] = '%.1f' % (float(w[5]) + ROW_DEG)
+                    w[5] = '%.1f' % (float(w[5]) + ROW_DEG + rot)
                 except ValueError:
                     pass
             l = ' '.join(w)
@@ -203,7 +256,7 @@ def main():
     done = json.loads(record.read_text()) if record.exists() else {}
     for shot in shots:
         subject, anchor, av = refit_shot(src_film / 'cine', dst_film / 'cine', shot)
-        done[shot] = dict(subject=subject, anchor=anchor, v29=av, chart=SUBJECTS[subject])
+        done[shot] = dict(subject=subject, anchor=anchor, v29=av, chart=SUBJECTS[subject], orbit=ORBIT.get(shot, 0))
         print(shot, '->', subject, 'from', anchor)
     record.write_text(json.dumps(done, indent=1))
     print('not on the chart map (left as they are):')
