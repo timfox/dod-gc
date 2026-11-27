@@ -1,0 +1,67 @@
+--- a/engine/common/mod_studio.c
++++ b/engine/common/mod_studio.c
+@@ -2204,7 +2204,11 @@
+ 					Mod_GCForceVmChromakeyMasks( thdr );
+ 					ref.dllFuncs.Mod_StudioLoadTextures( mod, thdr );
+ 					textures_loaded = true;
+-					if( !mod->cache.data )
++					/* Spill-backed bodies grow in the spill below. calloc first
++					 * kept a 78 KiB merged copy in MEM1 whenever the heap happened
++					 * to have room at spawn (Pearl Harbor film crew: 80 KiB free
++					 * at spawn, then 8 KiB for the whole film). */
++					if( !mod->cache.data && !Mod_GCIsWorldArraySpillCache( buffer ))
+ 					{
+ 						Image_GCPurgeDecodeScratch();
+ 						mod->cache.data = calloc( 1, merged );
+@@ -2830,14 +2834,25 @@
+ #if XASH_DODGC_NETWORK
+ 	/* CapFaces: skin only the landmark team rifle after claim. Early present≈24
+ 	 * deferred used to also hit a precached mp40 and tip-OOM before Allies pick. */
+-	static const char *paths_storage[2];
++	static const char *paths_storage[3];
+ 	const char **paths;
+ 	const char *landmark = Mod_GCLandmarkViewModelPath();
+ 
+-	if( !landmark || !landmark[0] )
+-		return;
+-	paths_storage[0] = landmark;
+-	paths_storage[1] = NULL;
++	/* Pearl Harbor film maps (ph_*): the camera has no gun; skin the crew
++	 * bodies instead, or the film actors draw untextured. */
++	if( !Q_strnicmp( sv.name, "ph_", 3 ))
++	{
++		paths_storage[0] = "models/player/us-inf/us-inf.mdl";
++		paths_storage[1] = "models/player/axis-inf/axis-inf.mdl";
++		paths_storage[2] = NULL;
++	}
++	else
++	{
++		if( !landmark || !landmark[0] )
++			return;
++		paths_storage[0] = landmark;
++		paths_storage[1] = NULL;
++	}
+ 	paths = paths_storage;
+ #else
+ 	static const char *paths[] = {
+@@ -2935,6 +2950,7 @@
+ 	}
+ 	Con_Reportf( "Xash3D GameCube: deferred studio skins ready=%d/%d map=%s\n",
+ 		ready, attempted, sv.name[0] ? sv.name : "?" );
++	Image_GCPurgeDecodeScratch(); /* the last skin's decode buffer stayed in MEM1 */
+ 	if( ready > 0 )
+ 		R_GXStudioInvalidateBindings();
+ }
+--- a/ref/gx/r_image.c
++++ b/ref/gx/r_image.c
+@@ -1684,6 +1684,10 @@
+ 	r_gc_studio_skins_in_arena = true;
+ 	dst = (byte *)R_GCAllocStudioSkinOverflow( tex, bytes );
+ 	r_gc_studio_skins_in_arena = in_arena;
++	/* Body skins in the effect block's idle top before the heap: the
++	 * Pearl Harbor film crew's 20 skins took 40 KiB of a 66 KiB heap. */
++	if( !dst && ( dst = R_GCAllocFxPixelsTop( bytes )) != NULL )
++		tex->gc_pixels_base = dst;
+ 	if( !dst )
+ 		dst = (byte *)R_GCAllocMip( tex, 0, bytes );
+ 	if( !dst )

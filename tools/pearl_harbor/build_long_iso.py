@@ -8,7 +8,7 @@ hybrid GameCube/ISO9660 disc with the engine's own build_disc() (same DOL, new F
 Nothing in the base ISO's folder is modified.
 """
 from __future__ import annotations
-import argparse, importlib.util, json, re, shutil, struct, subprocess, sys, zipfile
+import argparse, importlib.util, json, os, re, shutil, struct, subprocess, sys, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[2]
@@ -24,6 +24,51 @@ def extract_dol(iso: Path, out: Path):
         f.seek(off); out.write_bytes(f.read(end))
 
 START = None
+SEG_FILES: dict[str, str] = {}
+
+def segment_chain(out: list[str]) -> list[str]:
+    """Keep only one audio segment's shot aliases in memory at a time.
+
+    Defining all 104 shot aliases in listenserver.cfg used most of the free MEM1 heap; whenever
+    the engine grew by a few hundred bytes the definitions ran it dry part-way through the file,
+    the rest of the file was dropped and the film never started (26 Nov 2026). Each segment's
+    aliases now live in ph/s<seg>.cfg. The last shot of a segment hands over to PHSEG<next>,
+    which execs the next file; that file first unaliases the previous segment."""
+    alias_re = re.compile(r'alias (SQ\d+_SH\d+) "(.*)"$')
+    segs: list[tuple[str, list[tuple[str, str]]]] = []
+    for l in out:
+        m = alias_re.match(l)
+        if not m: continue
+        sm = re.search(r'music m/(\w+)\.wav', m.group(2))
+        seg = sm.group(1) if sm else (segs[-1][0] if segs else '0')
+        if not segs or segs[-1][0] != seg: segs.append((seg, []))
+        segs[-1][1].append((m.group(1), m.group(2)))
+    if len(segs) < 2:
+        return out
+    first = {seg: al[0][0] for seg, al in segs}
+    where = {name: seg for seg, al in segs for name, _ in al}
+    SEG_FILES.clear()
+    prev_names: list[str] = []
+    for k, (seg, al) in enumerate(segs):
+        body = [f'unalias {n}' for n in prev_names]
+        for i, (name, val) in enumerate(al):
+            if i == len(al) - 1 and k + 1 < len(segs):
+                val = val.replace(f'cine_onend {segs[k + 1][1][0][0]}', f'cine_onend PHSEG{segs[k + 1][0]}')
+            body.append(f'alias {name} "{val}"')
+        SEG_FILES[f'ph/s{seg}.cfg'] = '\n'.join(body) + '\n'
+        prev_names = [n for n, _ in al]
+    keep = [l for l in out if not alias_re.match(l)]
+    hand = [f'alias PHSEG{seg} "exec ph/s{seg}.cfg; {first[seg]}"' for seg, _ in segs[1:]]
+    # the opening shot's segment file goes in before the line that starts the film
+    start_line = next((i for i, l in enumerate(keep) if l.strip() in where or l.strip() == 'PH_START'), None)
+    if start_line is None:
+        return out
+    st = keep[start_line].strip()
+    seg0 = where.get(st, segs[0][0])
+    i_onend = next((i for i, l in enumerate(keep) if l.startswith('cine_onend ')), start_line)
+    ins = min(i_onend, start_line)
+    return keep[:ins] + hand + [f'exec ph/s{seg0}.cfg'] + keep[ins:]
+
 def patch_cfg(text: str, chain: str) -> str:
     """Replace the old SQ alias block with the long chain; keep everything else."""
     new_alias = [l for l in chain.splitlines() if l.startswith('alias ')]
@@ -41,6 +86,16 @@ def patch_cfg(text: str, chain: str) -> str:
         out = [('PH_START' if l.strip() == 'SQ01_SH001' else l) for l in out]
     if START:
         out = [('cine_onend ' + START if l.strip() == 'cine_onend SQ01_SH001' else (START if l.strip() == 'SQ01_SH001' else l)) for l in out]
+    # Film block first: on some builds the client finished loading while this file was still being
+    # executed and the lines after the DoD tracer settings never ran, so the film never started
+    # (26 Nov: C47 and a diagnostic build sat in the map with no CINE START).
+    i0 = next((i for i, l in enumerate(out) if l.startswith('// >>> film block')), None)
+    i1 = next((i for i, l in enumerate(out) if l.startswith('// <<< film block')), None)
+    if i0 is not None and i1 is not None and i1 > i0:
+        out = out[i0:i1 + 1] + out[:i0] + out[i1 + 1:]
+    out = segment_chain(out)
+    if os.environ.get('PH_CFG_MARKERS'):
+        out = [x for i, l in enumerate(out) for x in ([l, f'echo PHCFG {i}'] if i % 8 == 7 else [l])]
     return '\n'.join(out) + '\n'
 
 def shrink_spr(data: bytes, factor: int = 2) -> bytes:
@@ -163,10 +218,20 @@ def main():
     wavs = list((a.film / 'audio').glob('ph_e2s*.wav'))
     if not wavs:
         raise SystemExit('missing film-long/audio/ph_e2s*.wav segment beds')
+    # Short disc names: listenserver.cfg defines 104 shot aliases, and alias text is heap. With
+    # the long names the definitions ran MEM1 dry part-way through the file whenever the engine
+    # grew a few hundred bytes, the rest of the file was dropped and the film never started
+    # (26 Nov, C47 and diagnostic builds). m/<seg>.wav and m/s.wav save about 4 KB of alias text.
+    (dod / 'm').mkdir(exist_ok=True)
+    short = {}
     for pth in wavs:
-        shutil.copy2(pth, media / pth.name)
+        n = 's' if pth.stem.endswith('silence') else pth.stem.replace('ph_e2s', '')
+        shutil.copy2(pth, dod / 'm' / f'{n}.wav')
+        short[f'media/{pth.name}'] = f'm/{n}.wav'
     print('staged streamed wav beds:', len(wavs))
     chain = (a.film / 'film-ph_long.cfg').read_text()
+    for k, v in short.items():
+        chain = chain.replace(k, v)
     if a.baked_aircraft_all:
         shots = {x['id']: x for x in json.load(open(HERE / 'data/pearl_harbor/shots.json'))['shots']}
         def variant(sid):
@@ -202,6 +267,10 @@ def main():
         chain = '\n'.join((l.replace('"film_cast', f'"mp3 playfile {seg_audio}; film_cast', 1) if l.startswith(f'alias {a.start} ') and 'mp3' not in l else l) for l in chain.splitlines())
     # loose listenserver.cfg and the copy inside the bootstrap pk3 (which is searched first)
     (dod / 'listenserver.cfg').write_text(patch_cfg((dod / 'listenserver.cfg').read_text(), chain))
+    for rel, txt in SEG_FILES.items():
+        (dod / rel).parent.mkdir(exist_ok=True)
+        (dod / rel).write_text(txt)
+    print('segment alias files:', sorted(SEG_FILES))
     pk3 = dod / 'gamecube-bootstrap.pk3'; tmp = a.work / 'bootstrap.pk3'
     with zipfile.ZipFile(pk3) as zin, zipfile.ZipFile(tmp, 'w') as zout:
         for info in zin.infolist():
