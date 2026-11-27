@@ -94,6 +94,12 @@ VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [97 + 
 EXTRA_VIEW_SETS = {}
 P40_VIEWS = ('Curtiss_P_40B_Warhawk', [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)])   # 0 and 20 deg: chase cameras sit level or above
 
+ZOO_HIRES = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/out/asset_zoo/hires'
+HIRES_KEYS = ('ze', 'p4')
+# the rear arc (headings 135-225 deg) at 0 and 20 deg elevation: what a chase camera sees
+HIRES_VIEWS = {a * 2 for a in range(6, 11)} | {32 + a * 2 for a in range(6, 11)}
+
+
 def append_aircraft_views(gct: Path) -> int:
     """Step D: append the baked aircraft impostor views to the map's world texture pack as 128x128
     1-bit-alpha CMPR, flagged ARAM-only (flags & 4), named phv_<type>_<view>."""
@@ -108,16 +114,27 @@ def append_aircraft_views(gct: Path) -> int:
     table = [d[12 + i * 28:12 + (i + 1) * 28] for i in range(n)]
     data = bytearray(d[first:first + data_bytes])
     sets = [(k, f, VIEW_IDS) for k, f in VIEW_SETS.items()] + [(k, f, ids) for k, (f, ids) in EXTRA_VIEW_SETS.items()]
+    hires = os.environ.get('PH_AIR_HIRES')
+    n_hi = 0
     for key, folder, view_ids in sets:
         for vid in view_ids:
-            im = Image.open(ZOO / folder / 'frames' / f'{vid:02d}.png').convert('RGBA')
-            if im.size != (128, 128):
-                im = im.resize((128, 128), Image.LANCZOS)
+            edge = 128
+            src = ZOO / folder / 'frames' / f'{vid:02d}.png'
+            if hires and key in HIRES_KEYS and vid in HIRES_VIEWS:
+                # chase cameras sit behind and a little above: those views at 256 px from the 512 px capture
+                ring, a = (0, vid // 2) if vid < 32 else (1, (vid - 32) // 2)
+                src, edge = ZOO_HIRES / folder / f'{ring * 16 + a:02d}.png', 256
+                n_hi += 1
+            im = Image.open(src).convert('RGBA')
+            if im.size != (edge, edge):
+                im = im.resize((edge, edge), Image.LANCZOS)
             px = np.asarray(im)
             cm = gx_cmpr_encode_blocks(px[..., :3].copy(), px[..., 3] >= 128)
             while len(data) % 32: data.append(0)
-            table.append(f'phv_{key}_{vid:03d}'.encode().ljust(16, b'\0') + struct.pack('>HHBBHI', 128, 128, 1, 1 | 4, 0, len(data)))
+            table.append(f'phv_{key}_{vid:03d}'.encode().ljust(16, b'\0') + struct.pack('>HHBBHI', edge, edge, 1, 1 | 4, 0, len(data)))
             data += cm
+    if n_hi:
+        print('aircraft views at 256 px:', n_hi)
     n2 = len(table)
     first2 = (12 + n2 * 28 + 31) & ~31
     out = bytearray(b'GCWT' + struct.pack('>II', n2, len(data)) + b''.join(table))
