@@ -1,0 +1,91 @@
+--- a/ref/gx/r_gx_world.c
++++ b/ref/gx/r_gx_world.c
+@@ -2392,6 +2392,34 @@
+ 	return r_gx_hot_is_durable && r_gx_hot.base != NULL && r_gx_hot.size > 0;
+ }
+ 
++/* Pearl Harbor film: while a shot plays, 32 KiB of the 96 KiB world
++ * texture window goes back to the heap, which the shot's crowd and aircraft
++ * cards need (heap was 17 KiB mid-film and the crowd sheets could not load). */
++#define GC_FILM_HOT_BYTES ( 64u * 1024u )
++static qboolean r_gc_film_hot_shrunk;
++static __attribute__((noinline, optimize( "Os" ))) void R_GCFilmHotWindowShrink( void )
++{
++	static cvar_t *cine_clock;
++	int i;
++
++	if( r_gc_film_hot_shrunk || !r_gx_durable_hot || r_gx_durable_hot_size <= GC_FILM_HOT_BYTES )
++		return;
++	if( !cine_clock && ( cine_clock = gEngfuncs.pfnGetCvarPointer( "cine_clock" )) == NULL )
++		return;
++	if( cine_clock->value < 0.0f )
++		return;
++	for( i = 0; i < r_gx_hot.count; i++ )
++		r_gx_hot.list[i]->gc_packed_hot = NULL;
++	if( r_gx_hot.base == r_gx_durable_hot )
++		R_GCHotWindow( NULL, 0 );
++	r_gx_bound_texnum = 0;
++	free( r_gx_durable_hot );
++	r_gx_durable_hot = NULL;
++	r_gx_durable_hot_size = 0;
++	r_gc_film_hot_shrunk = true;
++	gEngfuncs.Con_Reportf( "Xash3D GameCube: film shrinks the world texture window to %u Kb\n", GC_FILM_HOT_BYTES / 1024u );
++}
++
+ void R_GCEnsureDurableHotWindow( unsigned prefer_bytes )
+ {
+ 	static qboolean alloc_failed;
+@@ -9479,6 +9507,35 @@
+ 
+ static u32 gc_mirror_ents;	/* characters drawn into the mirror, for the timing log */
+ 
++/* Pearl Harbor film: ship and prop cards (sprites/ph_iv_*) in the water
++ * reflection. Drawn from the mirrored camera, so each picks the view the
++ * reflection would show; the mirror clip keeps them above the water. */
++extern void R_DrawSpriteModel( cl_entity_t *e );
++static __attribute__((noinline, optimize( "Os" ))) void R_GXMirrorFilmCards( void )
++{
++	int pass, i, n;
++	cl_entity_t **list;
++
++	for( pass = 0; pass < 2; pass++ )
++	{
++		list = pass ? tr.draw_list->trans_entities : tr.draw_list->solid_entities;
++		n = pass ? tr.draw_list->num_trans_entities : tr.draw_list->num_solid_entities;
++		for( i = 0; i < n; i++ )
++		{
++			cl_entity_t *e = list[i];
++
++			if( !e || !e->model || e->model->type != mod_sprite || !Q_strstr( e->model->name, "ph_iv_" ))
++				continue;
++			RI.currententity = e;
++			RI.currentmodel = e->model;
++			tr.blend = 1.0f;
++			R_DrawSpriteModel( e );
++			gc_mirror_ents++;
++		}
++	}
++	R_SetUpWorldTransform();
++}
++
+ static void R_GXWaterMirrorPass( void )
+ {
+ 	vec3_t org, ang, morg, corg, cf, cr, cu;
+@@ -9612,6 +9669,7 @@
+ 				gc_mirror_ents++;
+ 			}
+ 			R_SetUpWorldTransform();
++			R_GXMirrorFilmCards();
+ 		}
+ 		m2 = gettime();
+ 		gc_mirror_ticks[0] += m1 - m0;
+@@ -9671,7 +9729,8 @@
+ 	R_GXTrace( "skybox prefetch" );
+ 	R_GXPrefetchMapSkybox();
+ 	R_GXTrace( "durable hot window" );
+-	R_GCEnsureDurableHotWindow( 96u * 1024u );
++	R_GCFilmHotWindowShrink();
++	R_GCEnsureDurableHotWindow( r_gc_film_hot_shrunk ? GC_FILM_HOT_BYTES : 96u * 1024u );
+ 	R_GXTrace( "hot service" );
+ 	R_GXHotService();
+ 	R_GXTrace( "mirror" );
