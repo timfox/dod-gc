@@ -40,7 +40,8 @@ static int g_dod_objects_spawned;	/* dod_object entities kept on this map (see D
 static cvar_t dod_spec_auto = { "dod_spec_auto", "1", FCVAR_SERVER };
 /* dod_gc_autojoin "<team> <class>" (debug, off when empty): the local human takes that side and class a couple of
  * seconds after connecting, with the steps the menus take, so an automated run (no pad) gets a playable human and a
- * view model. team 1 Allies / 2 Axis, class 1 rifleman .. 6 (DodClass). */
+ * view model. team 1 Allies / 2 Axis / 3 Imperial Japan (the side menu's slot; needs dod_japan 1), class 1 rifleman .. 6
+ * (DodClass). */
 static cvar_t dod_gc_autojoin = { "dod_gc_autojoin", "", FCVAR_SERVER };
 /* dod_gc_autotele "<x> <y> <z>" (test only, off when empty): a few seconds after the human has joined, park them there in
  * noclip, so a packet-size or view test can look from a chosen open spot instead of the team spawn. */
@@ -1590,7 +1591,7 @@ static void DodGC_SpectatorThink( void )
 			const char *aj = CVAR_GET_STRING( "dod_gc_autojoin" );
 			int aj_team = 0, aj_class = 0, aj_bots = -1;
 			const int aj_n = ( aj && aj[0] ) ? sscanf( aj, "%d %d %d", &aj_team, &aj_class, &aj_bots ) : 0;
-			if( aj_n >= 2 && ( aj_team == DOD_TEAM_ALLIES || aj_team == DOD_TEAM_AXIS ) ) {
+			if( aj_n >= 2 && ( aj_team == DOD_TEAM_ALLIES || aj_team == DOD_TEAM_AXIS || aj_team == 3 ) ) {
 				if( g_autojoin_seen[i] == 0.0f ) {
 					g_autojoin_seen[i] = gpGlobals->time;
 					/* optional third number: the bot count, set here because a cfg line for dod_bots is overwritten when
@@ -1600,7 +1601,11 @@ static void DodGC_SpectatorThink( void )
 				}
 				else if( gpGlobals->time - g_autojoin_seen[i] > 2.0f ) {
 					g_autojoin_seen[i] = 0.0f;
-					DodGC_HumanJoin( pSpec, (DodTeam)aj_team, (DodClass)aj_class );
+					if( aj_team == 3 ) {	/* Imperial Japan: slot 3 of the side menu */
+						DodGC_PickSide( pSpec, DOD_TEAM_AXIS, TRUE );
+						DodGC_PickClass( pSpec, (DodClass)aj_class );
+					} else
+						DodGC_HumanJoin( pSpec, (DodTeam)aj_team, (DodClass)aj_class );
 				}
 			}
 		}
