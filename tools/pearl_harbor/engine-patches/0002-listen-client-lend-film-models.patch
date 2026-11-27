@@ -1,0 +1,22 @@
+--- /dev/shm/claude-cinematic-build/cl_frame.c.v28	2026-11-26 17:14:54.506317545 -0800
++++ engine/client/cl_frame.c	2026-11-26 17:14:54.522919715 -0800
+@@ -1208,7 +1208,9 @@
+ 		 * the listen server the brush submodels (*N: the c0a0 tram, doors,
+ 		 * walls) are the same world-owned model_t, so lend the server handle,
+ 		 * as CL_GameCubeLeanEmitBrushEntities does for -gcnewgame. */
+-		if( !ent->model && Sys_CheckParm( "-gcmenuplaystart" ) && SV_Active()
++		/* Pearl Harbor film: the listen route admits film sprites and studio
++		 * actors to the lean packet (sv_frame.c), so lend models there too. */
++		if( !ent->model && ( Sys_CheckParm( "-gcmenuplaystart" ) || Sys_CheckParm( "-gclistenserver" )) && SV_Active()
+ 			&& state->modelindex > 0 && state->modelindex < MAX_MODELS )
+ 		{
+ 			model_t *mod = SV_ModelHandle( state->modelindex );
+@@ -1232,7 +1234,7 @@
+ 				}
+ 			}
+ 		}
+-		if( !ent->model && Sys_CheckParm( "-gcmenuplaystart" ))
++		if( !ent->model && ( Sys_CheckParm( "-gcmenuplaystart" ) || Sys_CheckParm( "-gclistenserver" )))
+ 		{
+ 			static int nomodel_logs;
+ 

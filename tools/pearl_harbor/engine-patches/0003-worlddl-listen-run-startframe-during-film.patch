@@ -1,0 +1,15 @@
+--- /dev/shm/claude-cinematic-build/sv_main.c.v28	2026-11-26 17:49:38.052507410 -0800
++++ engine/server/sv_main.c	2026-11-26 17:52:40.778528168 -0800
+@@ -789,6 +789,12 @@
+ 		SV_ReadPackets(); /* authentic HL1MP usercmd → PM_Move */
+ 		SV_UpdateMovevars( false );
+ 		/* Player motion ran in ReadPackets. Skip DoD entity-think storm. */
++		/* Pearl Harbor film: while a cinematic shot plays (cine_clock >= 0) run the
++		 * game's StartFrame, so the rules Think advances the film cast: actors,
++		 * prop paths (moving aircraft cards) and timed effects. Without it the cast
++		 * was placed once and never moved, and no timed effect fired. */
++		if( Cvar_VariableValue( "cine_clock" ) >= 0.0f )
++			svgame.dllFuncs.pfnStartFrame();
+ 		sv.time += sv.frametime;
+ 		SV_SendClientMessagesBoundedGC();
+ 		/* Sparse crumbs only — dense OSReport after Flipper present hangs EXI. */

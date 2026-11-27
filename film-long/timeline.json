@@ -41,7 +41,7 @@
   "source_duration": 12.0,
   "stretch": 3.18,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 3,
@@ -52,7 +52,7 @@
   "source_duration": 14.0,
   "stretch": 2.845,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 3,
@@ -63,7 +63,7 @@
   "source_duration": 8.0,
   "stretch": 3.705,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 3,
@@ -107,7 +107,7 @@
   "source_duration": 8.0,
   "stretch": 2.25,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 4,
@@ -237,7 +237,7 @@
   "source_duration": 12.0,
   "stretch": 2.467,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 5,
@@ -292,7 +292,7 @@
   "source_duration": 10.0,
   "stretch": 3.16,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 5,
@@ -400,7 +400,7 @@
   "source_duration": 10.0,
   "stretch": 3.785,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 6,
@@ -529,7 +529,8 @@
   "duration": 18.15,
   "source_duration": 10.0,
   "stretch": 1.815,
-  "first_in_segment": true
+  "first_in_segment": true,
+  "note": "aircraft pass"
  },
  {
   "segment": 7,
@@ -591,7 +592,8 @@
   "duration": 24.0,
   "source_duration": 12.0,
   "stretch": 2.0,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 7,
@@ -602,7 +604,7 @@
   "source_duration": 10.0,
   "stretch": 2.21,
   "first_in_segment": false,
-  "note": "push-pull rail"
+  "note": "push-pull rail aircraft pass"
  },
  {
   "segment": 7,
@@ -633,7 +635,8 @@
   "duration": 20.0,
   "source_duration": 16.0,
   "stretch": 1.25,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 7,
@@ -745,7 +748,8 @@
   "duration": 17.143,
   "source_duration": 12.0,
   "stretch": 1.429,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -765,7 +769,8 @@
   "duration": 15.85,
   "source_duration": 12.0,
   "stretch": 1.321,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -775,7 +780,8 @@
   "duration": 10.15,
   "source_duration": 10.0,
   "stretch": 1.015,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -785,7 +791,8 @@
   "duration": 18.421,
   "source_duration": 10.0,
   "stretch": 1.842,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -896,7 +903,8 @@
   "duration": 20.0,
   "source_duration": 14.0,
   "stretch": 1.429,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -906,7 +914,8 @@
   "duration": 14.286,
   "source_duration": 10.0,
   "stretch": 1.429,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -916,7 +925,8 @@
   "duration": 20.15,
   "source_duration": 12.0,
   "stretch": 1.679,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -936,7 +946,8 @@
   "duration": 16.721,
   "source_duration": 10.0,
   "stretch": 1.672,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,
@@ -966,7 +977,8 @@
   "duration": 26.264,
   "source_duration": 16.0,
   "stretch": 1.642,
-  "first_in_segment": false
+  "first_in_segment": false,
+  "note": "aircraft pass"
  },
  {
   "segment": 8,

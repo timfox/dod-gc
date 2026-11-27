@@ -40,6 +40,8 @@ PUSH_PULL_STRETCH = 2.0
 # runs), so the chain opens on a short hold on the first shot's first frame; segment 3 audio and
 # picture then start together when SQ01_SH001 begins, after the player has spawned.
 PRIMER_S = 3.0
+AIR_PASS_DISTANCE = 1100.0   # units in front of the camera where the formation crosses
+AIR_PASS_LENGTH = 3200.0     # length of the pass across frame over the shot
 AUDIO_RATE = 32000                      # segment beds: 32 kHz mono 16-bit PCM
 SILENCE = 'media/ph_e2s_silence.wav'    # loop target after a bed ends (1 s of silence)
 SEG_START = {seg: a for seg, a, b, *_ in SEGMENTS}
@@ -134,6 +136,44 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
         p = cam[last].split(); p[1] = f"{r['duration']:.3f}"; cam[last] = ' '.join(p)
         (cine / f"{r['shot']}.cam").write_text('\n'.join(cam) + '\n')
         (cine / f"{r['shot']}.act").write_text('\n'.join(scale_line(l, k) for l in sh['act']) + '\n')
+    # flying aircraft passes: the v29 cards are static and 18 of 20 sit outside their camera's view,
+    # so each formation now flies a pass across the camera's frame. The cards keep their relative
+    # spacing; the existing film prop path moves them (velocity-facing, nose -x, so the 8-view card
+    # turns with heading). build_long_iso.py names the entities PH_AIR_<shot>_<n>.
+    cards = json.load(open(HERE / 'data/pearl_harbor/aircraft_cards_v29.json'))
+    for r in rows:
+        if r['shot'] not in cards: continue
+        cam = [list(map(float, l.split()[1:9])) for l in (cine / f"{r['shot']}.cam").read_text().splitlines() if l.startswith('key ')]
+        mid = r['duration'] / 2
+        for a0, a1 in zip(cam, cam[1:]):
+            if a0[0] <= mid <= a1[0]:
+                f = (mid - a0[0]) / max(1e-6, a1[0] - a0[0]); c = [a0[k] + (a1[k] - a0[k]) * f for k in range(8)]; break
+        else: c = cam[-1]
+        x, y, z, pit, yaw = c[1], c[2], c[3], c[4], c[5]
+        fw = (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)))
+        rt = (math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)))
+        D, L = AIR_PASS_DISTANCE, AIR_PASS_LENGTH
+        cx, cy = x + fw[0] * D, y + fw[1] * D
+        cz = z - D * math.tan(math.radians(pit)) + D * 0.18          # a little above frame centre
+        sign = 1 if (sum(map(ord, r['shot'])) % 2) else -1             # alternate direction
+        pts = [cd['origin'] for cd in cards[r['shot']]]
+        gx, gy, gz = (sum(p[k] for p in pts) / len(pts) for k in range(3))
+        extra = []
+        for i, p0 in enumerate(pts):
+            ox, oy, oz = p0[0] - gx, p0[1] - gy, (p0[2] - gz)
+            # keep formation spacing in the pass frame (along = right axis, depth = forward axis)
+            along = ox * rt[0] + oy * rt[1]; depth = ox * fw[0] + oy * fw[1]
+            def at(u):
+                k = sign * (u - 0.5) * L + along
+                return (cx + rt[0] * k + fw[0] * depth * 0.6, cy + rt[1] * k + fw[1] * depth * 0.6, cz + oz)
+            hd = math.degrees(math.atan2(rt[1] * sign, rt[0] * sign))
+            s0, s1 = at(0.0), at(1.0)
+            extra += [f"prop PH_AIR_{r['shot']}_{i} linear -x",
+                      f"pkey 0.000 {s0[0]:.1f} {s0[1]:.1f} {s0[2]:.1f} {hd:.2f}",
+                      f"pkey {r['duration']:.3f} {s1[0]:.1f} {s1[1]:.1f} {s1[2]:.1f} {hd:.2f}"]
+        act = cine / f"{r['shot']}.act"
+        act.write_text(act.read_text() + '\n'.join(extra) + '\n')
+        r['note'] = (r.get('note', '') + ' aircraft pass').strip()
     # primer: hold the first shot's key 0 so the first segment's audio starts after spawn
     first = rows[0]['shot']
     k0 = next(l for l in (cine / f'{first}.cam').read_text().splitlines() if l.startswith('key ')).split()

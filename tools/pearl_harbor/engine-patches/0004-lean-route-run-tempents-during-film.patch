@@ -1,0 +1,17 @@
+--- /dev/shm/claude-cinematic-build/vid_gamecube.c.v28	2026-11-26 17:58:17.665176705 -0800
++++ engine/platform/gamecube/vid_gamecube.c	2026-11-26 17:58:17.677742615 -0800
+@@ -18089,7 +18089,14 @@
+ 		 * also solid=0 without lean emit (env_model / mapmodels). */
+ 		if( ( Sys_CheckParm( "-gcnewgame" ) || Sys_CheckParm( "-gcworldrender" ))
+ 			&& GC_UseGxWorldDraw() )
++		{
+ 			CL_GameCubeLeanEmitBrushEntities();
++			/* Pearl Harbor film: the lean route never ran the temp-entity pass,
++			 * so TE_EXPLOSION / smoke / splash cues from the film cast reached the
++			 * client and were dropped. Run it while a cinematic shot plays. */
++			if( Cvar_VariableValue( "cine_clock" ) >= 0.0f )
++				CL_TempEntUpdate();
++		}
+ 		GC_ProfMark( "render: lean entity emit" );
+ 		ref.dllFuncs.GL_RenderFrame( &rvp );
+ 		GC_ProfMark( "render: GL_RenderFrame after world" );

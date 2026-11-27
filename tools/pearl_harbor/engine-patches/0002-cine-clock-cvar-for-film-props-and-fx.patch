@@ -1,0 +1,37 @@
+--- /dev/shm/claude-cinematic-build/cl_cine.c.v28	2026-11-26 17:36:05.927031886 -0800
++++ engine/client/cl_cine.c	2026-11-26 17:36:05.938759337 -0800
+@@ -33,6 +33,10 @@
+ static CVAR_DEFINE_AUTO( cine_stamp, "1", 0, "draw the frame-number stamp during a cinematic shot" );
+ static CVAR_DEFINE_AUTO( cine_capture, "0", 0, "write a screenshot for every frame of a cinematic shot" );
+ static CVAR_DEFINE_AUTO( cine_onend, "", 0, "console text to run when a cinematic shot ends" );
++/* The film game code (DodFilm_ShotTime) reads cine_clock for actors, props and timed
++ * effects; without it the cast clock stayed at 0 and props and effects never advanced. */
++#define CINE_NO_CLOCK	-100000.0f
++static CVAR_DEFINE_AUTO( cine_clock, "-100000", 0, "seconds into the current cinematic shot (negative in preroll), -100000 when none" );
+ 
+ typedef enum
+ {
+@@ -187,6 +191,7 @@
+ 	Cvar_RegisterVariable( &cine_stamp );
+ 	Cvar_RegisterVariable( &cine_capture );
+ 	Cvar_RegisterVariable( &cine_onend );
++	Cvar_RegisterVariable( &cine_clock );
+ 	Cmd_AddCommand( "cine_play", CL_CinePlay_f, "play a cinematic camera path from cine/<name>.cam" );
+ 	Cmd_AddCommand( "cine_stop", CL_CineStop_f, "stop the cinematic camera" );
+ 	Cmd_AddCommand( "cine_mark", CL_CineMark_f, "print a camera key for the current view and append it to cine/marks.cam" );
+@@ -203,8 +208,15 @@
+ to the film rate and advances the shot clock, so the clock and the game
+ move together.
+ */
++static void CL_CineFrameTimeInner( double *frametime );
+ void CL_CineFrameTime( double *frametime )
+ {
++	CL_CineFrameTimeInner( frametime );
++	Cvar_DirectSetValue( &cine_clock, CL_CineActive( ) ? (float)cine.clock : CINE_NO_CLOCK );
++}
++
++static void CL_CineFrameTimeInner( double *frametime )
++{
+ 	if( cine.state == CINE_IDLE )
+ 		return;
+ 

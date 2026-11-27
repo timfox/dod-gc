@@ -8,7 +8,7 @@ hybrid GameCube/ISO9660 disc with the engine's own build_disc() (same DOL, new F
 Nothing in the base ISO's folder is modified.
 """
 from __future__ import annotations
-import argparse, importlib.util, re, shutil, struct, subprocess, sys, zipfile
+import argparse, importlib.util, json, re, shutil, struct, subprocess, sys, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[2]
@@ -58,7 +58,13 @@ def stage_baked_aircraft(bsp: Path, assignments: dict) -> int:
         n += 1
         return re.sub(r'"model"\s+"sprites/ph_aircraft_imposter(?:_light)?\.spr"',
                       f'"model" "sprites/ph_aircraft_{assignments[sm.group(1)]}_8dir.spr"', b)
-    payload = re.sub(r'\{[^{}]*\}', rep, ents, flags=re.S).encode('latin-1')
+    counters = {}
+    def name_air(m):
+        b = m.group(0); sm = re.search(r'"shot"\s+"([^"]+)"', b)
+        if not sm or 'sprites/ph_aircraft' not in b or '"targetname"' in b: return b
+        i = counters.get(sm.group(1), 0); counters[sm.group(1)] = i + 1
+        return b.rstrip('}').rstrip() + f' "targetname" "PH_AIR_{sm.group(1)}_{i}" }}'
+    payload = re.sub(r'\{[^{}]*\}', name_air, re.sub(r'\{[^{}]*\}', rep, ents, flags=re.S), flags=re.S).encode('latin-1')
     if not payload.endswith(b'\0'): payload += b'\0'
     data.extend(b'\0' * (-len(data) % 4)); struct.pack_into('<ii', data, 4, len(data), len(payload)); data.extend(payload)
     bsp.write_bytes(data)
@@ -72,6 +78,7 @@ def main():
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--baked-aircraft', action='append', default=[], metavar='SHOT:kate|val|zero',
                     help='use the already-baked Meshy aircraft sprite in this shot (repeatable)')
+    ap.add_argument('--baked-aircraft-all', action='store_true', help='use the baked Kate/Val/Zero sprite in every aircraft shot (variant from the shot text)')
     ap.add_argument('--dol', type=Path, help='package this DOL instead of the one inside the base ISO')
     ap.add_argument('--start-silent', action='store_true', help='with --start: do not start the segment audio on the start shot')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
@@ -110,6 +117,14 @@ def main():
         shutil.copy2(pth, media / pth.name)
     print('staged streamed wav beds:', len(wavs))
     chain = (a.film / 'film-ph_long.cfg').read_text()
+    if a.baked_aircraft_all:
+        shots = {x['id']: x for x in json.load(open(HERE / 'data/pearl_harbor/shots.json'))['shots']}
+        def variant(sid):
+            t = ' '.join(str(shots[sid].get(k, '')) for k in ('title', 'action_reference', 'engine_vfx_reference')).lower()
+            if any(w in t for w in ('kate', 'b5n', 'torpedo', 'level bomb', 'high-level')): return 'kate'
+            if any(w in t for w in ('val', 'd3a', 'dive')): return 'val'
+            return 'zero'
+        a.baked_aircraft += [f'{sid}:{variant(sid)}' for sid in json.load(open(HERE / 'data/pearl_harbor/aircraft_cards_v29.json'))]
     if a.baked_aircraft:
         n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
         print('baked aircraft cards staged:', n)
