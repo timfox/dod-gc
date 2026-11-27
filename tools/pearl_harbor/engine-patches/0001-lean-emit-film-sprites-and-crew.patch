@@ -1,0 +1,83 @@
+--- /dev/shm/claude-cinematic-build/cl_frame.c.v28	2026-11-26 17:14:54.506317545 -0800
++++ engine/client/cl_frame.c	2026-11-26 17:22:51.559124352 -0800
+@@ -2151,7 +2151,8 @@
+ 					|| Q_stristr( mod->name, "nihilanth" )
+ 					|| Q_stristr( mod->name, "controller" )
+ 					|| Q_stristr( mod->name, "islave" )
+-					|| Q_stristr( mod->name, "models/lc/" ))	/* Lost Coast cast */
++					|| Q_stristr( mod->name, "models/lc/" )	/* Lost Coast cast */
++					|| Q_stristr( mod->name, "-inf/" ))	/* Pearl Harbor film_actor crew (us-inf / axis-inf) */
+ 					allow = true;
+ 					if( Q_stristr( mod->name, "player.mdl" ))
+ 						allow = false;
+@@ -2379,6 +2380,70 @@
+ 			}
+ 		}
+ 		GC_ProfMark( "render: lean emit studio scan" );
++		/* Pearl Harbor film: shot-scoped film_imposter cards (aircraft, crowd)
++		 * are sprite entities. Nothing on this lean route emitted sprites, so
++		 * the cards were placed on the server but never drawn. Emit visible
++		 * sprite edicts near the render view, using the client's own sprite
++		 * (the server copy is a stub). */
++		{
++			static cl_entity_t lean_sprite_ents[24];
++			static int sprite_logs;
++			const int sprite_budget = (int)( sizeof( lean_sprite_ents ) / sizeof( lean_sprite_ents[0] ));
++			int sprite_slots = 0;
++			vec3_t eye;
++
++			VectorCopy( VectorIsNull( refState.vieworg ) ? view_org : refState.vieworg, eye );
++			for( e = svs.maxclients + 1; e < svgame.numEntities && sprite_slots < sprite_budget; e++ )
++			{
++				edict_t *ed = SV_EdictNum( e );
++				model_t *svmod, *spr;
++				cl_entity_t *ent;
++				vec3_t d;
++
++				if( !SV_IsValidEdict( ed ) || !ed->v.modelindex || FBitSet( ed->v.effects, EF_NODRAW ))
++					continue;
++				if( ed->v.modelindex <= 0 || ed->v.modelindex >= MAX_MODELS )
++					continue;
++				if( !sv.model_precache[ed->v.modelindex][0] || !Q_stristr( sv.model_precache[ed->v.modelindex], ".spr" ))
++					continue;
++				VectorSubtract( ed->v.origin, eye, d );
++				if( DotProduct( d, d ) > 12000.0f * 12000.0f )
++					continue;
++				svmod = SV_ModelHandle( ed->v.modelindex );
++				spr = CL_LoadClientSprite( svmod && svmod->name[0] ? svmod->name : sv.model_precache[ed->v.modelindex] );
++				if( !spr || spr->type != mod_sprite )
++					continue;
++				ent = &lean_sprite_ents[sprite_slots];
++				memset( ent, 0, sizeof( *ent ));
++				ent->index = e;
++				ent->model = spr;
++				VectorCopy( ed->v.origin, ent->origin );
++				VectorCopy( ed->v.angles, ent->angles );
++				ent->curstate.modelindex = ed->v.modelindex;
++				VectorCopy( ed->v.origin, ent->curstate.origin );
++				VectorCopy( ed->v.angles, ent->curstate.angles );
++				ent->curstate.frame = ed->v.frame;
++				ent->curstate.scale = ed->v.scale;
++				ent->curstate.rendermode = ed->v.rendermode;
++				ent->curstate.renderamt = ed->v.renderamt > 0 ? (int)ed->v.renderamt : 255;
++				ent->curstate.renderfx = ed->v.renderfx;
++				ent->curstate.rendercolor.r = (byte)ed->v.rendercolor[0];
++				ent->curstate.rendercolor.g = (byte)ed->v.rendercolor[1];
++				ent->curstate.rendercolor.b = (byte)ed->v.rendercolor[2];
++				ent->curstate.effects = ed->v.effects;
++				ent->prevstate = ent->curstate;
++				if( ref.dllFuncs.R_AddEntity( ent, ET_NORMAL ))
++				{
++					sprite_slots++;
++					if( sprite_logs < 12 )
++					{
++						sprite_logs++;
++						Con_Reportf( "PH lean sprite %d %s org=(%.0f %.0f %.0f) yaw=%.0f scale=%.2f rm=%d\n", e, spr->name,
++							ed->v.origin[0], ed->v.origin[1], ed->v.origin[2], ed->v.angles[1], ed->v.scale, ed->v.rendermode );
++					}
++				}
++			}
++		}
+ 		/* Other players and bots. The scan above starts after the client slots
+ 		 * and skips player.mdl, so on this route nobody else was ever drawn.
+ 		 * Emit them as players (ent->player) so the renderer swaps in the team

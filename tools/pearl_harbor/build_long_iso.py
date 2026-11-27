@@ -72,6 +72,7 @@ def main():
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--baked-aircraft', action='append', default=[], metavar='SHOT:kate|val|zero',
                     help='use the already-baked Meshy aircraft sprite in this shot (repeatable)')
+    ap.add_argument('--dol', type=Path, help='package this DOL instead of the one inside the base ISO')
     ap.add_argument('--start-silent', action='store_true', help='with --start: do not start the segment audio on the start shot')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
     a = ap.parse_args()
@@ -81,6 +82,7 @@ def main():
     subprocess.run(['7z', 'x', '-y', f'-o{tree}', str(a.base)], check=True, stdout=subprocess.DEVNULL)
     dod = tree / 'xash3d/dod'; valve = tree / 'xash3d/valve'
     dol = a.work / 'base.dol'; extract_dol(a.base, dol)
+    if a.dol: shutil.copy2(a.dol, dol); print('using DOL', a.dol)
     # rails
     cine = dod / 'cine'
     for p in cine.glob('SQ*_SH*.*'): p.unlink()
