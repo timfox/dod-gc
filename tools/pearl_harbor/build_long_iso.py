@@ -74,7 +74,9 @@ ZOO = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/out/asset_zoo/archipelago-32'
 VIEW_SETS = {'ze': 'Mitsubishi_A6M2_Zero', 'va': 'Aichi_D3A1_Val', 'ka': 'Nakajima_B5N2_Kate'}
 # 16 headings x {0, 20, 50, -35} degrees of the 114-view capture (0-31 at 0, 32-63 at 20, 64-95 at 50,
 # 97-112 at -35); the engine picks one per frame (ref/gx/r_sprite.c R_GCFilmViewTex)
-VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [64 + a * 2 for a in range(16)] + [97 + a for a in range(16)]
+# 50 degree set left out (the pack holds 512 textures, 508 streamed): from that high the engine falls
+# back to the 8-view card
+VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [97 + a for a in range(16)]
 
 def append_aircraft_views(gct: Path) -> int:
     """Step D: append the baked aircraft impostor views to the map's world texture pack as 128x128
@@ -300,7 +302,7 @@ def main():
             sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
             import ship_impostors as si
             if a.ship_cards_default:
-                a.ship_cards = a.ship_cards + [f'{k}:{s}' for k, s in si.PLACEMENTS]
+                a.ship_cards = a.ship_cards + [f'{k}:{s}' for k, s in si.PLACEMENTS + si.prop_placements(a.film / 'cine')]
             pl = [tuple(x.split(':')) for x in a.ship_cards]
             keys = sorted({k for k, _ in pl})
             if not os.environ.get('PH_NO_SHIP_VIEWS'):
@@ -312,6 +314,8 @@ def main():
             hide = {}
             for k, sh in pl:
                 lo, hi = si.SHIPS[k]['lo'], si.SHIPS[k]['hi']
+                if lo is None:
+                    continue                      # props: no proxy to hide
                 hide.setdefault(sh, []).append('_'.join(str(int(v)) for v in (*lo, *hi)))
             chain = '\n'.join(re.sub(r'^alias (SQ\d+_SH\d+) "', lambda m: f'alias {m.group(1)} "ph_hide {"/".join(hide.get(m.group(1), [])) or 0}; ', l)
                               for l in chain.splitlines())

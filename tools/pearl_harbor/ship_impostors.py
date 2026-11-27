@@ -34,6 +34,40 @@ PLACEMENTS = [(k, s) for k, shots in {
     'nv': 'SQ04_SH005 SQ04_SH006 SQ04_SH007 SQ05_SH006 SQ05_SH007 SQ06_SH006 SQ07_SH002 SQ07_SH003 '
           'SQ08_SH004 SQ08_SH005 SQ09_SH002 SQ11_SH009 SQ12_SH009',
 }.items() for s in shots.split()]
+# Baked props with no grey proxy in the map: new cards (no ph_hide), 64 px views (small on screen; the
+# 6 MB ARAM world-texture store holds the aircraft and the two 256 px ships already). Placed on open
+# water / Ford Island shore found from the world display list's water plane (27 Nov coarse map).
+# length = the asset's largest dimension in GoldSrc units (5.46 units per metre, from the Arizona proxy).
+DM = ZOO / 'dense-masters'
+PROPS = {
+    'he': dict(src=DM / 'USS_Helena_CL_50_Light_Cruiser', c=(1500, -3300, 70), yaw=0.0, length=1015.0),
+    'tg': dict(src=DM / 'US_Navy_Harbor_Tugboat_YT_102', c=(2250, -1450, 40), yaw=135.0, length=170.0),
+    'ms': dict(src=DM / 'IJN_Type_A_Ko_hyoteki_Submarine', c=(-690, 1860, 5), yaw=0.0, length=130.0),
+    'at': dict(src=DM / 'Honolulu_Aloha_Tower', c=(3650, -3650, 160), yaw=0.0, length=300.0),
+    'pa': dict(src=DM / 'Hawaiian_Coconut_Palm_Tree', c=(-400, 1300, 60), yaw=0.0, length=110.0),
+    'pb': dict(src=DM / 'Tall_Straight_Coconut_Palm', c=(300, 1450, 60), yaw=40.0, length=120.0),
+}
+for _k, _v in PROPS.items():
+    SHIPS[_k] = dict(_v, lo=None, hi=None, hero=False, px=64)
+
+
+def prop_placements(cine: Path, max_per_shot: int = 3):
+    """Shots whose (static) camera has a prop in frame between 3x its size and 6,000 units away."""
+    import math
+    out = []
+    for cam_p in sorted(cine.glob('SQ*.cam')):
+        keys = [list(map(float, l.split()[1:9])) for l in cam_p.read_text().splitlines() if l.startswith('key ')]
+        t, x, y, z, pit, yaw, roll, fov = keys[len(keys) // 2]
+        cand = []
+        for k, pr in PROPS.items():
+            dx, dy = pr['c'][0] - x, pr['c'][1] - y
+            d = math.hypot(dx, dy)
+            ang = (math.degrees(math.atan2(dy, dx)) - yaw + 540) % 360 - 180
+            if abs(ang) < fov / 2 and 3 * pr['length'] <= d <= 6000:
+                cand.append((d, k))
+        out += [(k, cam_p.stem) for d, k in sorted(cand)[:max_per_shot]]
+    return out
+
 HERO_IDS = set(range(32))     # 256 px with mips for the 0 and 20 degree headings; 128 px for the rest
 
 WATER_Z = 10          # harbour water plane in ph_full_attack: proxy vertices cut by it stay
@@ -67,8 +101,10 @@ def append_views(gct: Path, keys) -> int:
     for key in keys:
         sh = SHIPS[key]
         for i, name in enumerate(view_names(key)):
+            if sh.get('px') == 64 and i >= 32:
+                continue          # props: 0 and 20 degree headings only (pack limit); the card covers the rest
             im = Image.open(sh['src'] / f'{i:02d}.png').convert('RGBA')
-            size, levels = (256, 3) if sh['hero'] and i in HERO_IDS else (128, 1)
+            size, levels = (256, 3) if sh['hero'] and i in HERO_IDS else (sh.get('px', 128), 1)
             cm = cmpr_chain(im, size, levels)
             while len(data) % 32:
                 data.append(0)

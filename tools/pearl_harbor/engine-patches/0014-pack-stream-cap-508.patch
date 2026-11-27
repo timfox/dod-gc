@@ -1,0 +1,11 @@
+--- a/engine/common/mod_bmodel.c
++++ b/engine/common/mod_bmodel.c
+@@ -6001,7 +6001,7 @@
+ 	/* Full-map CapFaces: cover dense DoD WT tables (caen≈99, charlie higher)
+ 	 * so frustum-visible faces bind real CMPR instead of mid-grey stubs. */
+ 	const unsigned stream_only_max = Sys_CheckParm( "-gcworldrender" )
+-		&& !Sys_CheckParm( "-gcconnect" ) ? 384u : 0u;
++		&& !Sys_CheckParm( "-gcconnect" ) ? 508u : 0u; /* 508: Pearl Harbor film aircraft, ship and prop views (was 384) */
+ 
+ 	for( i = 0; i < gc_wt.count; i++ )
+ 	{
