@@ -27,6 +27,7 @@ START = None
 SEG_FILES: dict[str, str] = {}
 SPLIT = None        # 'PHSEG<n>': the film changes to the harbour map at this segment (--newmap-split)
 HARBOR_MAP = 'ph_full_attack_harbor'
+SEG_CHUNK = 10
 
 def segment_chain(out: list[str]) -> list[str]:
     """Keep only one audio segment's shot aliases in memory at a time.
@@ -47,6 +48,13 @@ def segment_chain(out: list[str]) -> list[str]:
         segs[-1][1].append((m.group(1), m.group(2)))
     if len(segs) < 2:
         return out
+    # 27 Nov: segment 8's 30 aliases ran MEM1 dry on the harbour map (OOM reclaim, then a hang at the
+    # hand-over). Long segments go in chunks of SEG_CHUNK shots: s8.cfg, s8b.cfg, s8c.cfg...
+    chunked = []
+    for seg, al in segs:
+        for c in range(0, len(al), SEG_CHUNK):
+            chunked.append((seg if c == 0 else seg + 'bcdefgh'[c // SEG_CHUNK - 1], al[c:c + SEG_CHUNK]))
+    segs = chunked
     first = {seg: al[0][0] for seg, al in segs}
     where = {name: seg for seg, al in segs for name, _ in al}
     SEG_FILES.clear()
@@ -565,9 +573,11 @@ def main():
                 print('air action cards staged:', bsp.name, aa.stage_bsp(bsp, air_planes))
         if a.ship_cards:
             print('ship cards placed:', si.add_cards(dod / 'maps/ph_full_attack.bsp', [tuple(x.split(':')) for x in a.ship_cards]))
-    if a.newmap and os.environ.get('PH_HARBOR_AIR_SCALE'):      # test switch: aircraft card scale on the harbour map
-        print('harbour aircraft scale', os.environ['PH_HARBOR_AIR_SCALE'], graft.set_aircraft_scale(
-            dod / f'maps/{HARBOR_MAP}.bsp', float(os.environ['PH_HARBOR_AIR_SCALE'])))
+    if a.newmap and (os.environ.get('PH_HARBOR_AIR_SCALE') or os.environ.get('PH_HARBOR_AIR_SCALE_BY')):
+        # test switches: one aircraft card scale on the harbour map, or NAME:scale,... per card
+        by = dict((k, float(v)) for k, v in (x.split(':') for x in os.environ.get('PH_HARBOR_AIR_SCALE_BY', '').split(',') if x))
+        sc = float(os.environ['PH_HARBOR_AIR_SCALE']) if os.environ.get('PH_HARBOR_AIR_SCALE') else None
+        print('harbour aircraft scale', sc, by, graft.set_aircraft_scale(dod / f'maps/{HARBOR_MAP}.bsp', sc, by))
     global START; START = a.start
     global SPLIT; SPLIT = a.newmap_split
     if crowd_fallen:

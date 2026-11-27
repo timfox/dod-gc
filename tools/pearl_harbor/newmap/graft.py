@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import struct
 from pathlib import Path
+from typing import Optional
 
 import os
 import refit2 as R
@@ -61,7 +62,7 @@ def graft(v29_bsp: Path, chart_bsp: Path, refits: dict) -> dict:
     return dict(grafted=len(keep), crowd_moved=moved, crowd_unplaced=sorted(unplaced))
 
 
-def set_aircraft_scale(bsp: Path, scale: float) -> int:
+def set_aircraft_scale(bsp: Path, scale, per_name: dict | None = None) -> int:
     """Every aircraft card on the harbour map at one sprite scale (test switch PH_HARBOR_AIR_SCALE).
     The cards are 64 px wide; a Zero's 12 m span is about 12 units here, i.e. scale ~0.27."""
     data = bytearray(bsp.read_bytes())
@@ -74,8 +75,12 @@ def set_aircraft_scale(bsp: Path, scale: float) -> int:
         b = m.group(0)
         if 'sprites/ph_aircraft_' not in b:
             return b
+        tn = re.search(r'"targetname"\s+"([^"]*)"', b)
+        sc = (per_name or {}).get(tn.group(1) if tn else '', scale)
+        if sc is None:
+            return b
         n += 1
-        return re.sub(r'"scale"\s+"[^"]*"', '"scale" "%.3f"' % scale, b)
+        return re.sub(r'"scale"\s+"[^"]*"', '"scale" "%.3f"' % sc, b)
     ents = re.sub(r'\{[^{}]*\}', rep, ents, flags=re.S)
     payload = ents.encode('latin-1') + b'\0'
     data.extend(b'\0' * (-len(data) % 4))
