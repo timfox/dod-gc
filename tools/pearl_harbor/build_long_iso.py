@@ -337,6 +337,8 @@ def main():
             EXTRA_VIEW_SETS['p4'] = P40_VIEWS
             (dod / 'sprites/ph_aircraft_p40_8dir.spr').write_bytes(aa.p40_sprite(ZOO / P40_VIEWS[0] / 'frames' / '04.png'))
     if a.crowd_behaviours:
+        if a.film_body:
+            os.environ['CB_FILMGC'] = '1'        # stand-ins play FilmGc moves (the body carries them)
         sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
         import crowd_behaviours as cb
         shots = cb.PILOT if a.crowd_behaviours == ['pilot'] else a.crowd_behaviours

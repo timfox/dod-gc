@@ -18,6 +18,7 @@ sprite cast as wounded is set to crowdstate fallen in the BSP (returned to the b
 from __future__ import annotations
 
 import math
+import os
 import random
 import re
 import zlib
@@ -26,12 +27,38 @@ from pathlib import Path
 REACT_R = 420.0        # blast radius that makes a figure react (GoldSrc units)
 MAX_KEYS = 16          # DOD_FILM_MAX_KEYS
 RUN, JOG, WALK = 190.0, 150.0, 70.0   # > 135 u/s plays run, under it walk (dod_film gait)
-import os
 NO_AIM = bool(os.environ.get('CB_NOAIM'))   # test switch: no aim / crouch_aim poses (fps check)
 ROLES_ACTOR = ['gun', 'stretcher', 'stretcher', 'cover', 'fire', 'cover', 'gun', 'fire']
 ROLES_CROWD = ['wounded', 'cover', 'fire', 'cover', 'fire', 'cover']
 
 PILOT = ['SQ09_SH005', 'SQ10_SH001', 'SQ06_SH003']
+
+# FilmGc asset-pack moves (timfox/film-gc) on the film body (build_long_iso.py --film-body sets CB_FILMGC):
+# the same goals and events, played with the packs' moves instead of DoD's few stock stances
+FILMGC = bool(os.environ.get('CB_FILMGC'))
+
+
+def filmgc_move(pose, keys, i):
+    """Sequence + play for one key of a stand-in's plan (' <sequence> <play>' or '')."""
+    nxt = keys[i + 1][4] if i + 1 < len(keys) else None
+    prev = keys[i - 1][4] if i > 0 else None
+    if pose == 'prone':                      # a blast: thrown down
+        return ' film_rifle_knocked_down once'
+    if pose == 'crouch' and prev == 'prone':  # getting back up
+        return ' film_rifle_getup once'
+    if pose == 'run':                        # flee / run for the goal
+        return ' film_rifle_run loop'
+    if pose == 'crouch' and nxt is None:     # at cover: cowering
+        return ' film_fear loop'
+    if pose == 'crouch_aim':                 # gun crew: aim up at the aircraft
+        return ' film_rpg_2hand_shootin_0cc23416 loop'
+    if pose == 'aim':                        # and fire up
+        return ' film_rpg_2hand_shootin_d542702b loop'
+    if pose == 'walk':
+        return ''
+    if pose == 'stand' and nxt == 'run' and i > 0:
+        return ' film_wave loop'             # pointing the others on before running
+    return ''
 # Walkable area per shot (min xy, max xy). Default: the figures' own spread plus 120 units.
 # Nevada deck: the proxy box (ship_impostors.SHIPS['nv']) less 30 units each side.
 BOUNDS = {s: ((1690, -2215), (2310, -2045)) for s in ('SQ09_SH001', 'SQ09_SH003', 'SQ10_SH001', 'SQ10_SH002', 'SQ10_SH003')}
@@ -142,7 +169,8 @@ class Fig:
                 self.blasts.pop(0)
                 self.t = min(self.t + 0.6, self.end)
             self._key('crouch', math.degrees(away))
-            self.t = min(self.t + self.rng.uniform(0.4, 0.8), self.end)
+            # FilmGc's get-up runs about 4 s; DoD's stock crouch needs well under a second
+            self.t = min(self.t + (self.rng.uniform(2.6, 3.4) if FILMGC else self.rng.uniform(0.4, 0.8)), self.end)
             self.yaw = math.degrees(away)
         dist = self.rng.uniform(70, 140)
         self.move(self.clamp((self.p[0] + math.cos(away) * dist, self.p[1] + math.sin(away) * dist)), RUN, 'run')
@@ -170,8 +198,12 @@ class Fig:
             x0, y0 = out[0][1], out[0][2]
             out = [(t, x0, y0, yw, pose) for t, x, y, yw, pose in out]
         if self.kind == 'actor':
-            return ['key %.3f %.1f %.1f %.1f %s %s' % (t, x, y, self.z, '-' if yw is None else '%.1f' % yw, pose)
-                    for t, x, y, yw, pose in out]
+            rows = []
+            for i, (t, x, y, yw, pose) in enumerate(out):
+                seq = filmgc_move(pose, out, i) if FILMGC else ''
+                rows.append('key %.3f %.1f %.1f %.1f %s %s%s' % (t, x, y, self.z, '-' if yw is None else '%.1f' % yw,
+                                                                  pose, seq))
+            return rows
         # crowd sprites: moving yaw comes from the path; still yaw from the key
         return ['pkey %.3f %.1f %.1f %.1f %.1f' % (t, x, y, self.z, self.yaw if yw is None else yw)
                 for t, x, y, yw, pose in out]
@@ -206,7 +238,7 @@ def apply(act: Path, cam: Path, seed: int = 0):
         # only the exported stand-in line-ups get behaviours: two keys, standing, under 40 units of
         # drift. Figures the shot animates itself (a run, a fall, a carry) keep their keys.
         ks = [l.split() for l in b[2]]
-        if len(ks) > 2:
+        if len(ks) > 4:          # the short cut re-samples a window: up to 4 keys, still a stand-in
             return False
         if b[0] == 'actor' and any(k[6] != 'stand' for k in ks):
             return False
