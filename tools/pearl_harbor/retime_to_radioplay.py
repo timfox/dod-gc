@@ -70,6 +70,45 @@ def fix_fx(sid, line):
             return ' '.join(p)
     return line
 
+# Camera reframes from the 26 Nov full-run review (contact sheets H/K): crew filling the frame
+# ("pull") and shots whose subject is off-frame or a speck ("aim"). The camera is re-aimed at the
+# cast (actors at chest height, plus fx points) from the same side, looking down over the grey
+# blocks around them (a 9 degree first pass sat behind them); static over the shot. SQ03_SH001
+# (Opana crew inside the bunker block) cannot be reframed from outside and keeps its rail.
+REFRAME = {          # shot: (mode, camera elevation above the cast in degrees)
+    'SQ08_SH007': ('pull', 18.0), 'SQ09_SH001': ('pull', 18.0), 'SQ12_SH002': ('pull', 18.0),
+    'SQ11_SH001': ('aim', 9.0), 'SQ11_SH004': ('aim', 9.0),
+}
+# Tried and left on their original rails (27 Nov captures, screenshots/M_*): SQ06_SH004 and SQ07_SH004/
+# 008/009 land behind grey blocks from every side tried; SQ03_SH001's crew are inside the Opana block.
+
+def reframe_keys(cam_lines, act_lines, mode, dur):
+    mode, elev = mode
+    keys = [list(map(float, l.split()[1:9])) for l in cam_lines if l.startswith('key ')]
+    x, y, z, pit, yaw, roll, fov = keys[0][1:8]
+    pts = []
+    for i, l in enumerate(act_lines):
+        p = l.split()
+        if p[:1] == ['actor'] and i + 1 < len(act_lines) and act_lines[i + 1].startswith('key '):
+            q = act_lines[i + 1].split(); pts.append((float(q[2]), float(q[3]), float(q[4]) + 40.0))
+        elif p[:1] == ['fx'] and len(p) >= 6:
+            pts.append((float(p[3]), float(p[4]), float(p[5])))
+    if not pts:
+        return None
+    tx, ty, tz = (sum(v[k] for v in pts) / len(pts) for k in range(3))
+    dx, dy = x - tx, y - ty
+    d = math.hypot(dx, dy) or 1.0
+    spread = max(120.0, max(math.hypot(v[0] - tx, v[1] - ty) for v in pts) * 2 + 80.0)
+    fov = max(fov, 34.0 if mode == 'pull' else 30.0)
+    want = spread / 0.4 / (2 * math.tan(math.radians(fov) / 2))     # cast spans ~40% of the width
+    nd = min(max(want, 300.0), 3.0 * d) if mode == 'pull' else min(max(d, 300.0), max(want, 300.0))
+    cx, cy = tx + dx / d * nd, ty + dy / d * nd
+    cz = tz + nd * math.tan(math.radians(elev))
+    nyaw = math.degrees(math.atan2(ty - cy, tx - cx))
+    npit = math.degrees(math.atan2(cz - tz, nd))                    # positive pitch looks down
+    return [f'key 0.000 {cx:.1f} {cy:.1f} {cz:.1f} {npit:.2f} {nyaw:.2f} 0.00 {fov:.1f} linear',
+            f'key {dur:.3f} {cx:.1f} {cy:.1f} {cz:.1f} {npit:.2f} {nyaw:.2f} 0.00 {fov:.1f} smooth']
+
 def read_shots(cine: Path):
     order = []
     for line in (HERE / 'film/film-ph_full_attack.cfg').read_text().splitlines():
@@ -131,6 +170,11 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
         if r['shot'] in CAMERA_FIXES:
             cam = [l for l in cam if not l.startswith('key ')] + CAMERA_FIXES[r['shot']]
             r['note'] = 'camera lifted over ship wall'
+        if r['shot'] in REFRAME:
+            nk = reframe_keys(cam, sh['act'], REFRAME[r['shot']], sh['dur'])
+            if nk:
+                cam = [l for l in cam if not l.startswith('key ')] + nk
+                r['note'] = (r.get('note', '') + ' reframed ' + REFRAME[r['shot']][0]).strip()
         cam = [scale_line(l, k) for l in cam]
         keyi = [i for i, l in enumerate(cam) if l.startswith('key ')]
         if len(keyi) == 2 and k > PUSH_PULL_STRETCH:
@@ -232,6 +276,21 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
         w = csv.DictWriter(f, fieldnames=['segment', 'segment_title', 'shot', 'mix_start', 'duration', 'source_duration', 'stretch', 'first_in_segment', 'note'])
         w.writeheader(); [w.writerow({**{'note': ''}, **r}) for r in rows]
     (out / 'timeline.json').write_text(json.dumps(rows, indent=1))
+
+def reframe_only(cine: Path):
+    """Apply REFRAME to the rails already in film-long/cine (no cue sheet needed)."""
+    for sid, mode in REFRAME.items():  # mode is (mode, elevation)
+        cam_p, act_p = cine / f'{sid}.cam', cine / f'{sid}.act'
+        # start from the committed (pre-reframe) rail so reframes do not compound
+        import subprocess
+        base = subprocess.run(['git', 'show', f'HEAD:film-long/cine/{sid}.cam'], cwd=HERE,
+                              capture_output=True, text=True).stdout
+        cam = (base or cam_p.read_text()).splitlines(); act = act_p.read_text().splitlines()
+        dur = max(float(l.split()[1]) for l in cam if l.startswith('key '))
+        nk = reframe_keys(cam, act, mode, dur)
+        if nk:
+            cam_p.write_text('\n'.join([l for l in cam if not l.startswith('key ')] + nk) + '\n')
+            print('reframed', sid, mode[0], nk[0])
 
 def main():
     ap = argparse.ArgumentParser()
