@@ -131,6 +131,8 @@ def patch_cfg(text: str, chain: str) -> str:
     if i0 is not None and i1 is not None and i1 > i0:
         out = out[i0:i1 + 1] + out[:i0] + out[i1 + 1:]
     out = segment_chain(out)
+    if os.environ.get('PH_CFG_EXTRA'):        # test switch: extra console lines at the top
+        out = os.environ['PH_CFG_EXTRA'].split(';') + out
     if os.environ.get('PH_CFG_MARKERS'):
         out = [x for i, l in enumerate(out) for x in ([l, f'echo PHCFG {i}'] if i % 8 == 7 else [l])]
     return '\n'.join(out) + '\n'
