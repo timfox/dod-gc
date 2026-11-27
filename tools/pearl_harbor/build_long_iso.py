@@ -144,7 +144,7 @@ def patch_cfg(text: str, chain: str) -> str:
     out = segment_chain(out)
     if SPLIT:
         # The map change: the segment hand-over sets PH_RESUME to the segment and changes level; on
-        # the new map listenserver.cfg runs again and ends with PH_RESUME (first boot: autoexec.cfg
+        # the new map listenserver.cfg runs again and ends with PH_RESUME (first boot: gamecube.cfg
         # sets it to the opening line).
         hit = False
         for i, l in enumerate(out):
@@ -597,15 +597,15 @@ def main():
                 data = jp_core                                      # the Japanese soldier's core
             if jp_skins and info.filename == 'gc_studio/axis-inft.mdl':
                 data = jp_skins
-            if SPLIT and info.filename.lower() == 'autoexec.cfg':
-                autoexec_info = info; continue                      # written after listenserver.cfg
+            if SPLIT and info.filename.lower() == 'gamecube.cfg':
+                autoexec_info = info; boot_cfg = data; continue     # boot script: written after listenserver.cfg
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():
                 data = (dod / info.filename).read_bytes()      # the chart map's copies win over the v29 ones
             zout.writestr(info, data, compress_type=info.compress_type)
         if SPLIT:
-            zout.writestr(autoexec_info, f'alias PH_RESUME "{RESUME[0]}"\n'.encode('latin-1'),
+            zout.writestr(autoexec_info, f'alias PH_RESUME "{RESUME[0]}"\n'.encode('latin-1') + boot_cfg,
                           compress_type=autoexec_info.compress_type)
     shutil.move(tmp, pk3)
     for rel in filter(None, os.environ.get('PH_DROP_FILES', '').split(':')):   # test switch
