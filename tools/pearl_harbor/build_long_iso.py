@@ -69,6 +69,43 @@ def segment_chain(out: list[str]) -> list[str]:
     ins = min(i_onend, start_line)
     return keep[:ins] + hand + [f'exec ph/s{seg0}.cfg'] + keep[ins:]
 
+ZOO = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/out/asset_zoo/archipelago-32'
+VIEW_SETS = {'ze': 'Mitsubishi_A6M2_Zero', 'va': 'Aichi_D3A1_Val', 'ka': 'Nakajima_B5N2_Kate',
+             'p4': 'Curtiss_P_40B_Warhawk', 'p3': 'Curtiss_P_36C_Hawk'}
+# 16 headings x {0, 20, 50, -35} degrees of the 114-view capture (0-31 at 0, 32-63 at 20, 64-95 at 50,
+# 97-112 at -35); the engine picks one per frame (ref/gx/r_sprite.c R_GCFilmViewTex)
+VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [64 + a * 2 for a in range(16)] + [97 + a for a in range(16)]
+
+def append_aircraft_views(gct: Path) -> int:
+    """Step D: append the baked aircraft impostor views to the map's world texture pack as 128x128
+    1-bit-alpha CMPR, flagged ARAM-only (flags & 4), named phv_<type>_<view>."""
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, str(Path.home() / 'Desktop/fork-work/gxbake'))
+    from gxbake.core.cmpr import gx_cmpr_encode_blocks
+    d = gct.read_bytes()
+    assert d[:4] == b'GCWT'
+    n, data_bytes = struct.unpack('>II', d[4:12])
+    first = (12 + n * 28 + 31) & ~31
+    table = [d[12 + i * 28:12 + (i + 1) * 28] for i in range(n)]
+    data = bytearray(d[first:first + data_bytes])
+    for key, folder in VIEW_SETS.items():
+        for vid in VIEW_IDS:
+            im = Image.open(ZOO / folder / 'frames' / f'{vid:02d}.png').convert('RGBA')
+            if im.size != (128, 128):
+                im = im.resize((128, 128), Image.LANCZOS)
+            px = np.asarray(im)
+            cm = gx_cmpr_encode_blocks(px[..., :3].copy(), px[..., 3] >= 128)
+            while len(data) % 32: data.append(0)
+            table.append(f'phv_{key}_{vid:03d}'.encode().ljust(16, b'\0') + struct.pack('>HHBBHI', 128, 128, 1, 1 | 4, 0, len(data)))
+            data += cm
+    n2 = len(table)
+    first2 = (12 + n2 * 28 + 31) & ~31
+    out = bytearray(b'GCWT' + struct.pack('>II', n2, len(data)) + b''.join(table))
+    out += b'\0' * (first2 - len(out))
+    gct.write_bytes(bytes(out + data))
+    return n2 - n
+
 def patch_cfg(text: str, chain: str) -> str:
     """Replace the old SQ alias block with the long chain; keep everything else."""
     new_alias = [l for l in chain.splitlines() if l.startswith('alias ')]
@@ -184,6 +221,7 @@ def main():
     ap.add_argument('--baked-aircraft', action='append', default=[], metavar='SHOT:kate|val|zero',
                     help='use the already-baked Meshy aircraft sprite in this shot (repeatable)')
     ap.add_argument('--baked-aircraft-all', action='store_true', help='use the baked Kate/Val/Zero sprite in every aircraft shot (variant from the shot text)')
+    ap.add_argument('--aircraft-views', action='store_true', help='step D: append the 64-view aircraft impostor sets to the world texture pack (ARAM)')
     ap.add_argument('--dol', type=Path, help='package this DOL instead of the one inside the base ISO')
     ap.add_argument('--start-silent', action='store_true', help='with --start: do not start the segment audio on the start shot')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
@@ -254,6 +292,8 @@ def main():
         for h in ('hud_layout', 'dodcross'):
             sp = dod / f'sprites/{h}.spr'
             sp.write_bytes(shrink_spr(sp.read_bytes(), HUD_SPRITE_SHRINK))
+        if a.aircraft_views:
+            print('aircraft impostor views appended:', append_aircraft_views(dod / 'media/wt_ph_full_attack.gct'))
         print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
         n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
         print('baked aircraft cards staged:', n)

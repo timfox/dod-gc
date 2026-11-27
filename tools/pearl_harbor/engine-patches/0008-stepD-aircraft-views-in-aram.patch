@@ -1,0 +1,75 @@
+--- a/engine/common/mod_bmodel.c
++++ b/engine/common/mod_bmodel.c
+@@ -6020,6 +6020,10 @@
+ 			break;
+ 		}
+ 		s = Mod_GCWorldStoreFind( e, bytes );
++		/* flags bit 4: ARAM only (Pearl Harbor film aircraft views, appended
++		 * after the world textures): never take resident pool or hot window. */
++		if( e->flags & 4 )
++			stream_only = true;
+ 
+ 		if( s )
+ 		{
+--- a/ref/gx/r_sprite.c
++++ b/ref/gx/r_sprite.c
+@@ -160,6 +160,47 @@
+ R_DrawSpriteModel
+ =================
+ */
++#if XASH_GAMECUBE
++/* Pearl Harbor film aircraft: the view of the baked impostor set (16 headings
++ * x 4 elevations, in ARAM through the world texture pack as phv_<type>_<view>)
++ * that matches where the camera sits relative to the plane. The 8-view card's
++ * own frame stays the fallback when a view is not in the pack. */
++extern int Mod_GCWorldPackBindByName( const char *name );
++static __attribute__((noinline, optimize( "Os" ))) int R_GCFilmViewTex( const cl_entity_t *e, const model_t *model, int tex )
++{
++	static int cache_key[8], cache_tex[8], cache_next;
++	const char *v = Q_strstr( model->name, "ph_aircraft_" );
++	char name[16];
++	vec3_t d;
++	float yaw, cx, cy, az, el;
++	int a, k, idx, key;
++
++	if( !v )
++		return tex;
++	v += 12;
++	VectorSubtract( RI.rvp.vieworigin, e->origin, d );
++	el = RAD2DEG( atan2f( d[2], sqrtf( d[0] * d[0] + d[1] * d[1] )));
++	yaw = DEG2RAD( e->angles[YAW] );
++	cx = d[0] * cosf( yaw ) + d[1] * sinf( yaw );
++	cy = d[1] * cosf( yaw ) - d[0] * sinf( yaw );
++	/* film props fly "linear -x": the nose is along -x of the entity's yaw */
++	az = RAD2DEG( atan2f( cy, cx ));
++	if( az < 0.0f )
++		az += 360.0f;
++	a = ((int)( az / 22.5f + 0.5f )) & 15;
++	idx = el < -17.5f ? 97 + a : el < 10.0f ? a * 2 : el < 35.0f ? 32 + a * 2 : 64 + a * 2;
++	key = ( v[0] << 16 ) | ( v[1] << 8 ) | idx;
++	for( k = 0; k < 8; k++ )
++		if( cache_key[k] == key )
++			return cache_tex[k] ? cache_tex[k] : tex;
++	Q_snprintf( name, sizeof( name ), "phv_%c%c_%03d", v[0], v[1], idx );
++	k = cache_next++ & 7;
++	cache_key[k] = key;
++	cache_tex[k] = Mod_GCWorldPackBindByName( name );
++	return cache_tex[k] ? cache_tex[k] : tex;
++}
++#endif
++
+ void R_DrawSpriteModel( cl_entity_t *e )
+ {
+ #if XASH_GAMECUBE
+@@ -314,7 +355,11 @@
+ 	else
+ #endif
+ 	_TriColor4f( color[0], color[1], color[2], tr.blend );
++#if XASH_GAMECUBE
++	GL_Bind( XASH_TEXTURE0, R_GCFilmViewTex( e, model, frame->gl_texturenum ));
++#else
+ 	GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
++#endif
+ 	R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
+ 
+ #if XASH_GAMECUBE
