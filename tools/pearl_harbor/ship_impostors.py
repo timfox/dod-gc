@@ -24,6 +24,16 @@ SHIPS = {
     'nv': dict(src=ZOO / 'dense-masters/USS_Nevada_BB_36_Battleship', lo=(1660, -2245, -90), hi=(2340, -2015, 300),
                c=(2000, -2130, 140), yaw=0.0, length=670.0, hero=True),
 }
+# Shots where a card holds up: static cameras at 1,500 units or more (27 Nov measurement over the
+# film-long rails). Close and deck shots keep the grey proxy (SQ05_SH002/004/005/011, SQ06_SH001/010,
+# SQ08_SH002/004/005/009, SQ12_SH003/006 for the Arizona; the SQ09-SQ10 crew-on-deck shots and
+# SQ08_SH008, SQ12_SH005/007 for the Nevada). SQ11_SH008 is left out: no sprite draws in that shot.
+PLACEMENTS = [(k, s) for k, shots in {
+    'az': 'SQ01_SH007 SQ03_SH005 SQ04_SH004 SQ04_SH005 SQ06_SH005 SQ06_SH011 SQ07_SH001 SQ07_SH002 '
+          'SQ07_SH010 SQ08_SH008 SQ11_SH006 SQ11_SH007 SQ12_SH008 SQ12_SH010',
+    'nv': 'SQ04_SH005 SQ04_SH006 SQ04_SH007 SQ05_SH006 SQ05_SH007 SQ06_SH006 SQ07_SH002 SQ07_SH003 '
+          'SQ08_SH004 SQ08_SH005 SQ09_SH002 SQ11_SH009 SQ12_SH009',
+}.items() for s in shots.split()]
 HERO_IDS = set(range(32))     # 256 px with mips for the 0 and 20 degree headings; 128 px for the rest
 
 WATER_Z = 10          # harbour water plane in ph_full_attack: proxy vertices cut by it stay

@@ -223,6 +223,7 @@ def main():
     ap.add_argument('--baked-aircraft', action='append', default=[], metavar='SHOT:kate|val|zero',
                     help='use the already-baked Meshy aircraft sprite in this shot (repeatable)')
     ap.add_argument('--baked-aircraft-all', action='store_true', help='use the baked Kate/Val/Zero sprite in every aircraft shot (variant from the shot text)')
+    ap.add_argument('--ship-cards-default', action='store_true', help='ship cards in every shot listed in ship_impostors.PLACEMENTS')
     ap.add_argument('--ship-cards', action='append', default=[], help='KEY:SHOT ship impostor card (ship_impostors.SHIPS); repeatable')
     ap.add_argument('--aircraft-views', action='store_true', help='step D: append the 64-view aircraft impostor sets to the world texture pack (ARAM)')
     ap.add_argument('--dol', type=Path, help='package this DOL instead of the one inside the base ISO')
@@ -295,9 +296,11 @@ def main():
         for h in ('hud_layout', 'dodcross'):
             sp = dod / f'sprites/{h}.spr'
             sp.write_bytes(shrink_spr(sp.read_bytes(), HUD_SPRITE_SHRINK))
-        if a.ship_cards:
+        if a.ship_cards_default or a.ship_cards:
             sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
             import ship_impostors as si
+            if a.ship_cards_default:
+                a.ship_cards = a.ship_cards + [f'{k}:{s}' for k, s in si.PLACEMENTS]
             pl = [tuple(x.split(':')) for x in a.ship_cards]
             keys = sorted({k for k, _ in pl})
             if not os.environ.get('PH_NO_SHIP_VIEWS'):
