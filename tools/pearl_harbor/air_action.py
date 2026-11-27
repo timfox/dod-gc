@@ -30,8 +30,10 @@ from pathlib import Path
 FX_BUDGET = 440           # fx lines per cast, all kinds (engine cap 512)
 FLAK_MIN_Z = 640.0       # ground is at or under ~90 here; 512-unit snap distance plus margin
 GROUND_Z = 80.0          # tracer ends and gun positions (dirt / water puffs snap to the real ground)
-PUFF_MODEL = 'sprites/ph_trail_puff.spr'
-PUFF_SCALE = 2.2          # 32 px puff: about 70 units across
+# smoke-trail puffs reuse the film's own smoke column sprite: it is already a precached model, so a
+# trail costs no new model or MEM1 at map start (a new 2 KB puff sprite left C63b at 5.6 KB, 27 Nov)
+PUFF_MODEL = 'sprites/ph_smoke_column_v2.spr'
+PUFF_SCALE = 0.7
 SPRITE = {'kate': 'kate', 'val': 'val', 'zero': 'zero', 'p40': 'p40'}
 
 # Pilot plans. Historically: Kates level-bombed in vees from about 3,000 m; Vals rolled in one
@@ -379,10 +381,9 @@ def stage_bsp(bsp: Path, shot_planes: dict) -> int:
             else:
                 add.append(nb)
             n += 1
-        for i in have:                      # cards the new plan does not use: off the shot
+        for i in have:                      # cards the new plan does not use: removed (each edict costs MEM1)
             if i >= len(planes):
-                nb = re.sub(r'"shot"\s+"[^"]*"', '"shot" "UNUSED"', have[i])
-                ents = ents.replace(have[i], nb, 1)
+                ents = ents.replace(have[i], '', 1)
     payload = (ents + '\n' + '\n'.join(add) + '\n').encode('latin-1') + b'\0'
     data.extend(b'\0' * (-len(data) % 4))
     struct.pack_into('<ii', data, 4, len(data), len(payload))

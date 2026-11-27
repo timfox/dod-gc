@@ -238,6 +238,8 @@ def main():
     ap.add_argument('--start-silent', action='store_true', help='with --start: do not start the segment audio on the start shot')
     ap.add_argument('--air-action', action='append', default=[], metavar='SHOT|pilot',
                     help='formations, strafing, tracers, flak and dogfights in this shot (air_action.py)')
+    ap.add_argument('--battle-audio', action='store_true',
+                    help='no-narration variant: battle-sound beds from the built casts (battle_audio.py)')
     ap.add_argument('--crowd-behaviours', action='append', default=[], metavar='SHOT|pilot',
                     help='rewrite this shot\'s cast with per-figure goals, flee and blast reactions (crowd_behaviours.py)')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
@@ -271,9 +273,6 @@ def main():
         for s_ in air_shots:
             air_planes[s_], nfx = aa.apply(cine / f'{s_}.act', cine / f'{s_}.cam', s_)
             print('air action', s_, len(air_planes[s_]), 'aircraft,', nfx, 'fx')
-        if any(k == 'puff' for v in air_planes.values() for _, k in v):
-            import air_dogfight
-            (dod / 'sprites/ph_trail_puff.spr').write_bytes(air_dogfight.puff_sprite())
         if any(k == 'p40' for v in air_planes.values() for _, k in v):
             EXTRA_VIEW_SETS['p4'] = P40_VIEWS
             (dod / 'sprites/ph_aircraft_p40_8dir.spr').write_bytes(aa.p40_sprite(ZOO / P40_VIEWS[0] / 'frames' / '04.png'))
@@ -305,6 +304,23 @@ def main():
     wavs = list((a.film / 'audio').glob('ph_e2s*.wav'))
     if not wavs:
         raise SystemExit('missing film-long/audio/ph_e2s*.wav segment beds')
+    if a.battle_audio:
+        # no-narration variant: same beds, same offsets, battle sound only (battle_audio.py). The
+        # narrated beds in film-long/audio stay untouched; these are built into the work dir.
+        import csv, wave as _wave
+        sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
+        import battle_audio as ba
+        beds = {}
+        for pth in wavs:
+            if pth.stem.endswith('silence'):
+                continue
+            with _wave.open(str(pth)) as w:
+                beds[pth.name] = w.getnframes()
+        mg = dod / 'sound/weapons/30cal_shoot.wav'
+        new = ba.build(cine, (a.film / 'film-ph_long.cfg').read_text(), beds, a.work / 'battle_beds', mg,
+                       list(csv.DictReader(open(a.film / 'timeline.csv'))))
+        wavs = [new.get(pth.name, pth) for pth in wavs]
+        print('battle-sound beds (no narration):', sorted(new))
     # Short disc names: listenserver.cfg defines 104 shot aliases, and alias text is heap. With
     # the long names the definitions ran MEM1 dry part-way through the file whenever the engine
     # grew a few hundred bytes, the rest of the file was dropped and the film never started
