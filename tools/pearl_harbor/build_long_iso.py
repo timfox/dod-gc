@@ -301,7 +301,15 @@ def main():
             print('ship views appended:', si.append_views(dod / 'media/wt_ph_full_attack.gct', keys))
             for k in keys:
                 (dod / f'sprites/ph_iv_{k}_8dir.spr').write_bytes(si.card_sprite(k))
-            print('ship proxy vertices sunk:', si.sink_proxies(dod / 'media/wd_ph_full_attack.gcd', keys))
+            # per-shot proxy hiding (engine cvar ph_hide): every shot alias sets it, so the proxies
+            # stay in every shot without a card and the world display list on disc is untouched
+            hide = {}
+            for k, sh in pl:
+                lo, hi = si.SHIPS[k][1], si.SHIPS[k][2]
+                hide.setdefault(sh, []).append('_'.join(str(int(v)) for v in (*lo, *hi)))
+            chain = '\n'.join(re.sub(r'^alias (SQ\d+_SH\d+) "', lambda m: f'alias {m.group(1)} "ph_hide {"/".join(hide.get(m.group(1), [])) or 0}; ', l)
+                              for l in chain.splitlines())
+            print('ship proxies hidden per shot:', {k: len(v) for k, v in hide.items()})
         if a.aircraft_views:
             print('aircraft impostor views appended:', append_aircraft_views(dod / 'media/wt_ph_full_attack.gct'))
         print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
@@ -329,11 +337,6 @@ def main():
             data = zin.read(info)
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
-            if a.ship_cards and info.filename.lower() == 'media/wd_ph_full_attack.gcd':
-                # the bootstrap pk3 is searched first: its world DL is the one the engine draws
-                t = a.work / 'wd_pk3.gcd'; t.write_bytes(data)
-                print('ship proxy vertices sunk (pk3 world DL):', si.sink_proxies(t, sorted({x.split(':')[0] for x in a.ship_cards})))
-                data = t.read_bytes()
             zout.writestr(info, data, compress_type=info.compress_type)
     shutil.move(tmp, pk3)
     # rebuild the hybrid disc with the engine's builder, grafting the prepared tree as-is

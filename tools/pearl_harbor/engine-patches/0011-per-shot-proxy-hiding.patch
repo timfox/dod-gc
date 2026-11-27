@@ -1,0 +1,117 @@
+--- a/engine/client/cl_cine.c
++++ b/engine/client/cl_cine.c
+@@ -42,6 +42,7 @@
+ /* The film game code (DodFilm_ShotTime) reads cine_clock for actors, props and timed
+  * effects; without it the cast clock stayed at 0 and props and effects never advanced. */
+ #define CINE_NO_CLOCK	-100000.0f
++static CVAR_DEFINE_AUTO( ph_hide, "", 0, "Pearl Harbor film: world boxes x0_y0_z0_x1_y1_z1[/...] whose world DL vertices sink under the water this shot (ship proxies replaced by cards)" );
+ static CVAR_DEFINE_AUTO( cine_clock, "-100000", 0, "seconds into the current cinematic shot (negative in preroll), -100000 when none" );
+ 
+ typedef enum
+@@ -198,6 +199,7 @@
+ 	Cvar_RegisterVariable( &cine_capture );
+ 	Cvar_RegisterVariable( &cine_onend );
+ 	Cvar_RegisterVariable( &cine_clock );
++	Cvar_RegisterVariable( &ph_hide );
+ 	Cmd_AddCommand( "cine_play", CL_CinePlay_f, "play a cinematic camera path from cine/<name>.cam" );
+ 	Cmd_AddCommand( "cine_stop", CL_CineStop_f, "stop the cinematic camera" );
+ 	Cmd_AddCommand( "cine_mark", CL_CineMark_f, "print a camera key for the current view and append it to cine/marks.cam" );
+--- a/ref/gx/r_gx_worlddl.c
++++ b/ref/gx/r_gx_worlddl.c
+@@ -1639,6 +1639,72 @@
+ static u32 gc_wd_res_n, gc_wd_res_fail;
+ static int gc_wd_res_fail_frame = -1;
+ 
++/* Pearl Harbor film: per-shot hidden boxes (cvar ph_hide, set by each shot's
++ * alias). A grey ship proxy inside a box is sunk under the harbour water in
++ * every chunk as it is read into the cache, so a card can stand in for the
++ * ship in that shot and the proxy stays in shots that keep it. A change of
++ * boxes empties the chunk cache once, at the cut. */
++#define PH_HIDE_MAX 4
++#define PH_HIDE_WATER_Z 10
++#define PH_HIDE_SINK_Z ( -60 )
++static s16 ph_hide_box[PH_HIDE_MAX][6];
++static int ph_hide_n;
++static __attribute__((noinline, optimize( "Os" ))) void R_GXPHHideUpdate( void )
++{
++	static cvar_t *cv;
++	static char last[128];
++	const char *p;
++	int k, v[6];
++	u32 i;
++
++	if( !cv && ( cv = gEngfuncs.pfnGetCvarPointer( "ph_hide" )) == NULL )
++		return;
++	if( !Q_strcmp( last, cv->string ))
++		return;
++	Q_strncpy( last, cv->string, sizeof( last ));
++	for( ph_hide_n = 0, p = last; ph_hide_n < PH_HIDE_MAX && sscanf( p, "%d_%d_%d_%d_%d_%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5] ) == 6; ph_hide_n++ )
++	{
++		for( k = 0; k < 6; k++ )
++			ph_hide_box[ph_hide_n][k] = (s16)v[k];
++		if(( p = Q_strchr( p, '/' )) == NULL )
++		{
++			ph_hide_n++;
++			break;
++		}
++		p++;
++	}
++	for( i = 0; i < gc_wd_res_n; i++ )
++		gc_wd_slots[gc_wd_res[i]].cache_ofs = -1;
++	gc_wd_res_n = 0;
++	gEngfuncs.Con_Reportf( "PH hide %d box(es)\n", ph_hide_n );
++}
++
++static __attribute__((noinline, optimize( "Os" ))) void R_GXPHHideChunk( byte *chunk )
++{
++	const u32 npos = *(const u16 *)chunk;
++	s16 *pos = (s16 *)( chunk + *(const u32 *)( chunk + 4 ));
++	u32 j;
++	int b;
++
++	for( j = 0; ph_hide_n && j < npos; j++, pos += 3 )
++	{
++		if( pos[2] == PH_HIDE_WATER_Z )
++			continue;
++		for( b = 0; b < ph_hide_n; b++ )
++		{
++			const s16 *x = ph_hide_box[b];
++
++			if( pos[0] >= x[0] && pos[0] <= x[3] && pos[1] >= x[1] && pos[1] <= x[4] && pos[2] >= x[2] && pos[2] <= x[5] )
++			{
++				pos[2] = PH_HIDE_SINK_Z;
++				break;
++			}
++		}
++	}
++	if( ph_hide_n )
++		DCFlushRange( chunk + *(const u32 *)( chunk + 4 ), ( npos * 6 + 31 ) & ~31 );
++}
++
+ static byte *R_GXWorldDLResident( u32 i, u32 *budget )
+ {
+ 	const u32 bytes = gc_wd_chunk_bytes[i];
+@@ -1713,6 +1779,7 @@
+ 	}
+ 	if( !R_GXWorldDLFetch( gc_wd_hdr.ofs_chunks + gc_wd_chunk_ofs[i], gc_wd_cache + best_ofs, bytes ))
+ 		return NULL;
++	R_GXPHHideChunk( gc_wd_cache + best_ofs );
+ 	for( k = best_a; k < best_b; k++ )
+ 		gc_wd_slots[gc_wd_res[k]].cache_ofs = -1;
+ 	memmove( &gc_wd_res[best_a + 1], &gc_wd_res[best_b], ( n - best_b ) * sizeof( gc_wd_res[0] ));
+@@ -1734,6 +1801,7 @@
+ 	GX_DrawDone();
+ 	if( !R_GXWorldDLFetch( gc_wd_hdr.ofs_chunks + gc_wd_chunk_ofs[i], gc_wd_force, bytes ))
+ 		return NULL;
++	R_GXPHHideChunk( gc_wd_force );
+ 	return gc_wd_force;
+ }
+ 
+@@ -3154,6 +3222,7 @@
+ 	 * Without it the second present waits forever on the GP. */
+ 	if( gc_wd_frame > 0 )
+ 		GX_DrawDone();
++	R_GXPHHideUpdate();
+ 	gc_wd_frame++;
+ 	if( gc_wd_file && ( gc_wd_frame & 127 ) == 0 )
+ 		gEngfuncs.Con_Reportf( "Xash3D GameCube: world DL disc totals reads=%u bytes=%u frame=%d\n",
