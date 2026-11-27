@@ -166,18 +166,25 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
             if a0[0] <= mid <= a1[0]:
                 f = (mid - a0[0]) / max(1e-6, a1[0] - a0[0]); c = [a0[k] + (a1[k] - a0[k]) * f for k in range(8)]; break
         else: c = cam[-1]
-        x, y, z, pit, yaw = c[1], c[2], c[3], c[4], c[5]
+        x, y, z, pit, yaw, fov = c[1], c[2], c[3], c[4], c[5], c[7]
         fw = (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)))
         rt = (math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)))
-        D, L = AIR_PASS_DISTANCE, AIR_PASS_LENGTH
+        # fit the pass to the lens: many shots are 20-30 degree telephotos, where a fixed 3200-unit pass
+        # was in frame for ~2 s and 260 units up was above the top edge (26 Nov spot-check, C45)
+        # telephotos push the pass back so a plane keeps about the same size on screen (at 1000 units a
+        # 20-degree lens filled the frame with one 64 px card)
+        D = max(AIR_PASS_DISTANCE, min(4000.0, 700.0 / math.tan(math.radians(fov) / 2)))
+        half_w = D * math.tan(math.radians(fov) / 2); half_h = half_w * 0.75
+        L = min(AIR_PASS_LENGTH, max(600.0, 2.6 * half_w))            # enter and leave frame over the shot
+        sp = max(0.3, min(1.0, half_w / 700.0))                        # formation spread that fits the frame
         cx, cy = x + fw[0] * D, y + fw[1] * D
-        cz = z - D * math.tan(math.radians(pit)) + D * 0.26          # upper third of frame, clear of the horizon
+        cz = z - D * math.tan(math.radians(pit)) + 0.45 * half_h       # upper third of frame, clear of the horizon
         sign = 1 if (sum(map(ord, r['shot'])) % 2) else -1             # alternate direction
         pts = [cd['origin'] for cd in cards[r['shot']]]
         gx, gy, gz = (sum(p[k] for p in pts) / len(pts) for k in range(3))
         extra = []
         for i, p0 in enumerate(pts):
-            ox, oy, oz = p0[0] - gx, p0[1] - gy, (p0[2] - gz)
+            ox, oy, oz = (p0[0] - gx) * sp, (p0[1] - gy) * sp, (p0[2] - gz) * sp
             # keep formation spacing in the pass frame (along = right axis, depth = forward axis)
             along = ox * rt[0] + oy * rt[1]; depth = ox * fw[0] + oy * fw[1]
             def at(u):
