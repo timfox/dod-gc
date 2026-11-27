@@ -99,7 +99,24 @@ def script_takeoff(T):
     )
 
 
-SCRIPTS = {'haleiwa': script_haleiwa, 'takeoff': script_takeoff}
+def script_aakill(T):
+    """SQ11_SH004 'Hit aircraft falling': a Val and its Zero escort cross through the AA; the Val is
+    hit, trails smoke, rolls over and goes in beyond the harbour; the Zero flies on."""
+    return dict(
+        planes=[
+            ('val', [(0.00, -1.6, 0.55, 1.2), (0.20, -0.8, 0.60, 1.2), (0.38, -0.15, 0.62, 1.2),
+                     (0.46, 0.15, 0.58, 1.2), (0.54, 0.35, 0.40, 1.22), (0.62, 0.42, 0.12, 1.25),
+                     (0.70, 0.62, -0.20, 1.3), (0.78, 0.55, -0.55, 1.35), (0.86, 0.70, -0.95, 1.4),
+                     (0.92, 0.65, -1.30, 1.4)]),
+            ('zero', [(0.00, -1.9, 0.45, 1.1), (0.25, -0.9, 0.48, 1.1), (0.50, 0.10, 0.52, 1.1),
+                      (0.75, 1.00, 0.58, 1.1), (1.00, 1.90, 0.62, 1.1)]),
+        ],
+        bursts=[],
+        hit=dict(target=0, at=0.44),
+    )
+
+
+SCRIPTS = {'haleiwa': script_haleiwa, 'takeoff': script_takeoff, 'aakill': script_aakill}
 
 
 def build(F, T, D, sign, script, rng, Plane):

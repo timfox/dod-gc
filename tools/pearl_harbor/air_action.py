@@ -82,7 +82,7 @@ def auto_plan(shot: str, text: str, segment: int, has_expl: bool = False) -> dic
     if any(w in t for w in ('level', 'high bomber', 'bombers')):
         return dict(groups=[('kate', 'vee', 3, 0.55, 1.4), ('kate', 'vee', 3, 0.4, 1.6)], aa=aa, flak=flak)
     if any(w in t for w in ('falling', 'trails smoke', 'hit aircraft')):
-        return dict(groups=[('val', 'dive', 1, 0.6, 1.0, 1, 6.0), ('zero', 'vee', 3, 0.5, 1.3)], aa=aa, flak=flak)
+        return dict(engagement='aakill', depth=0.9, aa=aa or 'heavy', flak=flak)
     # launch, form-up, approach, withdrawal: a formation, Kates leading with a Zero escort
     return dict(groups=[('kate', 'vee', 3, 0.4, 1.4), ('zero', 'vee', 3, 0.15, 1.1)], aa=aa, flak=flak)
 
