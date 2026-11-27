@@ -12,6 +12,13 @@ offers Imperial Japan as its own side (src/dod_game.c, Dod_JapanAsset), so the f
   models/player/axis-inf/axis-inf.mdl  -> models/player/jp-inf/jp-inf.mdl (and the T texture file)
 
 The list of files is read from the DOD_JPM(...) / DOD_JP(...) table in src/dod_game.c, so the game and the disc cannot disagree.
+The pack's guns came from a Counter-Strike set and are far denser than DoD's (its Arisaka is 6,586 triangles, retail's
+Kar98k 2,098; its third-person rifle 3,711, retail's 170). Baked for the GameCube, the first-person ones overflowed the
+engine's 128 KB gun slot and drew as garbage. Tim wants the pack's guns stock (27 Nov 2026), so they go on the disc
+unchanged and the engine's slot is sized for them. --reduce (or DODGC_JAPAN_REDUCE=1) is the opt-in alternative: each
+model over its budget (MODEL_TRIS) is reduced with tools/decimate_studio_mdl.py on the way to the disc; the pack itself
+is never modified.
+
 Sounds above 22050 Hz (the pack's voice lines are 44100 Hz) are resampled to retail's 22050 Hz mono 16 bit with
 ffmpeg when it is installed, which halves their ARAM cost.
 """
@@ -19,6 +26,7 @@ ffmpeg when it is installed, which halves their ARAM cost.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import struct
@@ -31,6 +39,33 @@ ENTRY = re.compile(r'DOD_JP\("([^"]+/)",\s*"([^"]+)"\)')
 MODEL_ENTRY = re.compile(r'DOD_JPM\("([^"]+)"\)')
 JAPAN_BODY = "jp-inf"
 RETAIL_RATE = 22050
+# Triangle budgets by model kind (file name prefix): first-person guns fit the 128 KB slot at about 2,600 (cores of
+# 89-113 KB); the third-person and world models are seen small and far off.
+MODEL_TRIS = {"v_": 2600, "p_": 600, "w_": 600}
+
+
+def load_decimator():
+	import importlib.util
+	spec = importlib.util.spec_from_file_location("decimate_studio_mdl", ROOT / "tools/decimate_studio_mdl.py")
+	module = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(module)
+	return module
+
+
+def copy_model(src: Path, dst: Path, decimator) -> bool:
+	"""Copy a model, reduced to its kind's triangle budget when a decimator is given. Returns True when reduced."""
+	data = src.read_bytes()
+	if decimator is None:
+		dst.write_bytes(data)
+		return False
+	budget = MODEL_TRIS.get(src.name[:2])
+	if budget and data[:4] == b"IDST" and data[4:8] == (10).to_bytes(4, "little"):
+		reduced = decimator.decimate(data, budget)
+		if reduced is not data:
+			dst.write_bytes(reduced)
+			return True
+	dst.write_bytes(data)
+	return False
 
 
 def pack_assets(game_c: Path) -> list[tuple[str, str]]:
@@ -91,7 +126,7 @@ def remove(lean: Path, pairs: list[tuple[str, str]]) -> int:
 	return removed
 
 
-def stage(pack: Path, lean: Path, pairs: list[tuple[str, str]]) -> dict[str, int]:
+def stage(pack: Path, lean: Path, pairs: list[tuple[str, str]], reduce: bool = False) -> dict[str, int]:
 	missing = [retail for retail, _ in pairs if not (pack / disc_path(retail)).is_file()]
 	body = pack / "models/player/axis-inf"
 	for name in ("axis-inf.mdl", "axis-infT.mdl"):
@@ -99,7 +134,8 @@ def stage(pack: Path, lean: Path, pairs: list[tuple[str, str]]) -> dict[str, int
 			missing.append(f"models/player/axis-inf/{name}")
 	if missing:
 		raise SystemExit(f"error: the pack at {pack} lacks {len(missing)} file(s), first {missing[0]}")
-	counts = {"models": 0, "sounds": 0, "resampled": 0}
+	counts = {"models": 0, "sounds": 0, "resampled": 0, "reduced": 0}
+	decimator = load_decimator() if reduce else None
 	for retail, jp in pairs:
 		src, dst = pack / disc_path(retail), lean / disc_path(jp)
 		dst.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +144,7 @@ def stage(pack: Path, lean: Path, pairs: list[tuple[str, str]]) -> dict[str, int
 			counts["resampled"] += copy_sound(src, dst)
 		else:
 			counts["models"] += 1
-			shutil.copyfile(src, dst)
+			counts["reduced"] += copy_model(src, dst, decimator)
 	out = lean / "models/player" / JAPAN_BODY
 	out.mkdir(parents=True, exist_ok=True)
 	# The engine finds a studio model's textures in <name>T.mdl beside it, so the T file is renamed with the body.
@@ -124,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
 	parser.add_argument("--pack", type=Path, help="the pack's dod/ folder (default assets/pearl_harbor/source_art/dod_jp_skins/dod)")
 	parser.add_argument("--game-c", type=Path, default=ROOT / "src/dod_game.c")
 	parser.add_argument("--remove", action="store_true", help="only take the Japan files out of --lean")
+	parser.add_argument("--reduce", action="store_true", default=os.environ.get("DODGC_JAPAN_REDUCE") == "1",
+		help="reduce the pack's dense models to DoD-like triangle budgets (off: the guns go on stock)")
 	args = parser.parse_args(argv)
 	pairs = pack_assets(args.game_c)
 	removed = remove(args.lean, pairs)
@@ -131,8 +169,8 @@ def main(argv: list[str] | None = None) -> int:
 		print(f"japan: removed {removed} staged file(s)")
 		return 0
 	pack = args.pack or ROOT / "assets/pearl_harbor/source_art/dod_jp_skins/dod"
-	counts = stage(pack, args.lean, pairs)
-	print(f"japan: staged {counts['models']} models and {counts['sounds']} sounds "
+	counts = stage(pack, args.lean, pairs, args.reduce)
+	print(f"japan: staged {counts['models']} models ({counts['reduced']} reduced) and {counts['sounds']} sounds "
 	      f"({counts['resampled']} resampled to {RETAIL_RATE} Hz) under Japan names")
 	return 0
 
