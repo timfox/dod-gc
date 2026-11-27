@@ -1,0 +1,39 @@
+--- a/engine/client/cl_cine.c
++++ b/engine/client/cl_cine.c
+@@ -27,6 +27,12 @@
+ #include "cine_path.h"
+ #include "platform/platform.h"
+ 
++/* Pearl Harbor film: where the music stream is 2 s into each shot (bytes
++ * read from the bed), in guest time, so audio sync can be checked without
++ * the host-time Dolphin dump. */
++qboolean S_StreamGetCurrentState( char *currentTrack, size_t currentTrackSize, char *loopTrack, size_t loopTrackSize, int *position );
++static void CL_CineAudioMark( void );
++
+ static CVAR_DEFINE_AUTO( cine_fps, "30", 0, "lock game time to 1/cine_fps per frame while a cinematic shot plays (0 = real time)" );
+ static CVAR_DEFINE_AUTO( cine_hud, "0", 0, "draw the HUD during a cinematic shot" );
+ static CVAR_DEFINE_AUTO( cine_viewmodel, "0", 0, "draw the weapon during a cinematic shot" );
+@@ -244,6 +250,7 @@
+ 		return;
+ 
+ 	cine.frame++;
++	CL_CineAudioMark();
+ 	if( cine.clock > Cine_Duration( &cine.path ) + 1e-4 )
+ 	{
+ 		cine.frame--;
+@@ -321,3 +328,15 @@
+ 		ref.dllFuncs.FillRGBA( kRenderNormal, i * cell, 0, cell, cell, v, v, v, 255 );
+ 	}
+ }
++
++static __attribute__((noinline, optimize( "Os" ))) void CL_CineAudioMark( void )
++{
++	static char marked[64];
++	int pos;
++
++	if( cine.clock < 2.0 || !Q_strcmp( marked, cine.name ))
++		return;
++	Q_strncpy( marked, cine.name, sizeof( marked ));
++	if( S_StreamGetCurrentState( NULL, 0, NULL, 0, &pos ))
++		Con_Printf( "CINE AUDIO %s pos=%d\n", cine.name, pos );
++}
