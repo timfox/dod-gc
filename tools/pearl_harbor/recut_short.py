@@ -185,7 +185,7 @@ def main():
             g = GROUND[kind]
             seed = spec.pick_ground_seed(g['cam'], g['centre'], length)
             info = spec.write_ground_shot(a.out / 'cine', new, g['cam'], g['centre'], length, seed, gun_pos=g['gun'],
-                                          ground_z=g['ground'])
+                                          ground_z=g['ground'], filmgc=True)
         else:
             info = spec.write_strafe_shot(a.out / 'cine', new, (1700.0, 150.0, 600.0), (2350.0, 500.0), length)
         print('spectator', new, kind, info)

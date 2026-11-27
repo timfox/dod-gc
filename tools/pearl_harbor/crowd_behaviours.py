@@ -179,7 +179,7 @@ class Fig:
 
 def _pt(text_line):
     w = text_line.split()
-    return float(w[1]), (float(w[2]), float(w[3])), float(w[4]), float(w[5])
+    return float(w[1]), (float(w[2]), float(w[3])), float(w[4]), (float(w[5]) if w[5] != "-" else 0.0)
 
 
 def apply(act: Path, cam: Path, seed: int = 0):

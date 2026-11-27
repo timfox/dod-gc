@@ -222,6 +222,33 @@ def stage_baked_aircraft(bsp: Path, assignments: dict) -> int:
     bsp.write_bytes(data)
     return n
 
+FILMGC = Path.home() / 'Desktop/dodpt-gc/claude-cinematic-build/src/FilmGc'
+SPLITTER = Path.home() / 'Desktop/dodpt-gc/claude-cinematic-build/src/dod-gc-tools/split_studio_mdl.py'
+HL_DIR = Path.home() / 'snap/steam/common/.local/share/Steam/steamapps/common/Half-Life'
+
+
+def build_film_body(work: Path, dod: Path) -> bytes:
+    """us-inf.mdl + FilmGc asset moves -> GameCube split (core bytes; the anim pack lands in dod)."""
+    sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
+    import air_spectator as spec
+    work.mkdir(parents=True, exist_ok=True)
+    body = work / 'us-inf.mdl'
+    env = dict(os.environ, FILM_HL_DIR=str(HL_DIR), TMPDIR='/dev/shm')
+    subprocess.run([sys.executable, str(FILMGC / 'tools/film/mdl_film.py'), 'build',
+                    str(HL_DIR / 'dod/models/player/us-inf/us-inf.mdl'), str(body)] + spec.FILMGC_MOVES,
+                   check=True, env=env, cwd=FILMGC, stdout=subprocess.DEVNULL)
+    split = work / 'split'
+    subprocess.run([sys.executable, str(SPLITTER), 'split', str(body), str(split), '--pack',
+                    'models/player/anim_%s.gca', '--mesh-pack', 'models/player/mesh_%s.gcm'], check=True,
+                   stdout=subprocess.DEVNULL)
+    for pack in split.glob('anim_*.gca'):
+        shutil.copy2(pack, dod / 'models/player' / pack.name)
+        print('film body animation pack', pack.name, pack.stat().st_size)
+    core = (split / 'us-inf.mdl').read_bytes()
+    print('film body core', len(core), 'bytes,', len(spec.FILMGC_MOVES), 'FilmGc moves')
+    return core
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', type=Path, default=BASE)
@@ -243,6 +270,9 @@ def main():
     ap.add_argument('--newmap', type=Path, metavar='SRC',
                     help='Harbor fleet map (chart frame): stage the chart BSP, its world packs, sky, fleet angle bank '
                          'and Arizona hull from SRC (my copy of Codex\'s build, newmap-src/ with MANIFEST.sha256)')
+    ap.add_argument('--film-body', action='store_true',
+                    help='US soldier with FilmGc asset-pack moves (timfox/film-gc mdl_film.py, my read-only clone): '
+                         'core into the bootstrap pk3 as gc_studio/us-inf.mdl, its animation pack into models/player')
     ap.add_argument('--crowd-behaviours', action='append', default=[], metavar='SHOT|pilot',
                     help='rewrite this shot\'s cast with per-figure goals, flee and blast reactions (crowd_behaviours.py)')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
@@ -434,10 +464,15 @@ def main():
         (dod / rel).parent.mkdir(exist_ok=True)
         (dod / rel).write_text(txt)
     print('segment alias files:', sorted(SEG_FILES))
+    film_core = None
+    if a.film_body:
+        film_core = build_film_body(a.work / 'filmbody', dod)
     pk3 = dod / 'gamecube-bootstrap.pk3'; tmp = a.work / 'bootstrap.pk3'
     with zipfile.ZipFile(pk3) as zin, zipfile.ZipFile(tmp, 'w') as zout:
         for info in zin.infolist():
             data = zin.read(info)
+            if film_core and info.filename == 'gc_studio/us-inf.mdl':
+                data = film_core                                    # the FilmGc body's core
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():
