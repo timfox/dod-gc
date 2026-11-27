@@ -249,6 +249,73 @@ def build_film_body(work: Path, dod: Path) -> bytes:
     return core
 
 
+JP_PACK = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/assets/pearl_harbor/source_art/dod_jp_skins/dod/models/player/axis-inf'
+# the deck crew's FilmGc moves on the Japanese body (its own animation pack)
+JP_MOVES = ['craft_wave1', 'craft_cheer1']
+# Japanese crew variants (the pack's SHENTI body part, 6 one-piece outfits): body value -> outfit
+JP_CARRIER = 'SQ01_'                    # the Launch segment: the carrier deck (Akagi)
+JP_OFFICER, JP_PRIVATE = 2, 3          # Jp3: no helmet, officer's cap; Jp4: helmeted private
+
+
+def build_japan_body(work: Path, dod: Path, moves: bool) -> tuple:
+    """The Japan pack's soldier (a stock copy, never edited in place) as the Axis body: (core, skins)."""
+    work.mkdir(parents=True, exist_ok=True)
+    body = work / 'axis-inf.mdl'
+    shutil.copy2(JP_PACK / 'axis-inf.mdl', body)
+    tex = work / 'axis-infT.mdl'
+    shutil.copy2(JP_PACK / 'axis-infT.mdl', tex)
+    if moves:
+        env = dict(os.environ, FILM_HL_DIR=str(HL_DIR), TMPDIR='/dev/shm')
+        out = work / 'axis-inf_film.mdl'
+        subprocess.run([sys.executable, str(FILMGC / 'tools/film/mdl_film.py'), 'build', str(body), str(out)] + JP_MOVES,
+                       check=True, env=env, cwd=FILMGC, stdout=subprocess.DEVNULL)
+        body = out
+    sp = importlib.util.spec_from_file_location('split_studio_mdl', SPLITTER)
+    split = importlib.util.module_from_spec(sp); sp.loader.exec_module(split)
+    files, _ = split.split(body.read_bytes(), 'axis-inf', pack_path='models/player/anim_%s.gca')
+    core = files['axis-inf.mdl']
+    core, meshes = split.stream_meshes(core, 'models/player/mesh_%s.gcm')
+    files.update(meshes)
+    for name, payload in files.items():
+        if name.endswith(('.gca', '.gcm')):
+            (dod / 'models/player' / name).write_bytes(payload)
+            print('japan body pack', name, len(payload))
+    ds = importlib.util.spec_from_file_location('gcdisc_skins', ENGINE / 'scripts/build-gamecube-disc.py')
+    gd = importlib.util.module_from_spec(ds); sys.modules['gcdisc_skins'] = gd; ds.loader.exec_module(gd)
+    skins = gd.gc_cmpr_skin_companion_bytes(tex, max_edge=gd.GC_PLAYER_SKIN_EDGE, part_edge=gd.GC_PLAYER_PART_EDGE)
+    print('japan body core', len(core), 'bytes, skins', len(skins or b''), 'bytes,',
+          len(JP_MOVES) if moves else 0, 'FilmGc moves')
+    return core, skins
+
+
+def japan_crew_cast(cine: Path, moves: bool) -> list:
+    """Axis stand-ins in the shots -> Japanese outfits (officer + private), the deck crew waving and cheering."""
+    done, fixed = [], []
+    for act in sorted(cine.glob('SQ*_SH*.act')):
+        lines, cur, n = act.read_text().splitlines(), None, 0
+        for i, l in enumerate(lines):
+            w = l.split()
+            if w[:1] == ['actor'] and len(w) > 2 and w[2] == 'axis' and not act.stem.startswith(JP_CARRIER):
+                w[2] = 'allies'; lines[i] = ' '.join(w); cur = None    # the deck set at Pearl Harbor: US sailors
+                fixed.append(act.stem); continue
+            if w[:1] == ['actor']:
+                cur = w if len(w) > 2 and w[2] == 'axis' else None
+                if cur:
+                    officer = n == 0
+                    w[4] = str(JP_OFFICER if officer else JP_PRIVATE)
+                    lines[i] = ' '.join(w); n += 1
+            elif w[:1] == ['key'] and cur and moves and len(w) == 7 and w[6] == 'stand':
+                lines[i] = l + (' film_wave loop' if cur[1] == 'crew_01' else ' film_craft_cheer1 loop')
+            elif w[:1] in (['prop'], ['fx']):
+                cur = None
+        if n or act.stem in fixed:
+            act.write_text('\n'.join(lines) + '\n')
+        if n:
+            done.append(act.stem)
+    print('deck crew recast as US sailors (Pearl Harbor shots):', sorted(set(fixed)))
+    return done
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', type=Path, default=BASE)
@@ -273,6 +340,9 @@ def main():
     ap.add_argument('--film-body', action='store_true',
                     help='US soldier with FilmGc asset-pack moves (timfox/film-gc mdl_film.py, my read-only clone): '
                          'core into the bootstrap pk3 as gc_studio/us-inf.mdl, its animation pack into models/player')
+    ap.add_argument('--japan-crew', choices=('stock', 'moves'),
+                    help='the Japan pack soldier (a stock copy) as the Axis body for the Japanese crew; '
+                         '"moves" adds FilmGc wave/cheer on its own animation pack')
     ap.add_argument('--crowd-behaviours', action='append', default=[], metavar='SHOT|pilot',
                     help='rewrite this shot\'s cast with per-figure goals, flee and blast reactions (crowd_behaviours.py)')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
@@ -469,12 +539,20 @@ def main():
     film_core = None
     if a.film_body:
         film_core = build_film_body(a.work / 'filmbody', dod)
+    jp_core = jp_skins = None
+    if a.japan_crew:
+        jp_core, jp_skins = build_japan_body(a.work / 'japanbody', dod, a.japan_crew == 'moves')
+        print('japan crew shots:', japan_crew_cast(cine, a.japan_crew == 'moves'))
     pk3 = dod / 'gamecube-bootstrap.pk3'; tmp = a.work / 'bootstrap.pk3'
     with zipfile.ZipFile(pk3) as zin, zipfile.ZipFile(tmp, 'w') as zout:
         for info in zin.infolist():
             data = zin.read(info)
             if film_core and info.filename == 'gc_studio/us-inf.mdl':
                 data = film_core                                    # the FilmGc body's core
+            if jp_core and info.filename == 'gc_studio/axis-inf.mdl':
+                data = jp_core                                      # the Japanese soldier's core
+            if jp_skins and info.filename == 'gc_studio/axis-inft.mdl':
+                data = jp_skins
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():
