@@ -234,7 +234,8 @@ def apply(act: Path, cam: Path, seed: int = 0):
     ds = [math.hypot(p[0] - camx, p[1] - camy) for p in pts]
     # near limit: a man kneeling or lying there still shows above the bottom of the frame
     campit, camz = float(k[5]), float(k[4])
-    gz = sorted(_pt(b[2][0])[2] - (36 if b[0] == 'prop' else 0) for b in figs if b[2])[len(pts) // 2]
+    zs = sorted(_pt(b[2][0])[2] - (36 if b[0] == 'prop' else 0) for b in figs if b[2]) or [0.0]
+    gz = zs[len(zs) // 2]
     down = math.radians(campit + math.degrees(math.atan(math.tan(math.radians(camfov / 2)) * 0.75)))
     near = (camz - gz - 20) / math.tan(down) if down > 0.02 else 0.0
     Fig.view = (camx, camy, camyaw, camfov / 2 * 0.75, max(min(ds) * 0.9, 60.0, near), max(max(ds) * 1.25 + 40, near + 150))
