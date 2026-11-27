@@ -209,8 +209,8 @@ int Dod_GetWeaponModels(int player_index, DodWeaponModelKind kind,
  * A third choice on the side menu when dod_japan is 1. The maps have two sides, so a Japanese player fights for the Axis
  * (Axis spawns, objectives, score and class limits, the same gun stats) and wears the Japan conversion pack
  * (assets/pearl_harbor/source_art/dod_jp_skins): its body, Arisaka, Type 100, Nambu, katana and grenade models, its gun
- * sounds and its voice. The pack's files are the retail Axis names, so they go on the disc under a jp/ folder
- * ("models/v_98k.mdl" -> "models/jp/v_98k.mdl", "player/gerattack.wav" -> "player/jp/gerattack.wav") and the German Axis
+ * sounds and its voice. The pack's files are the retail Axis names, so they go on the disc under other names
+ * ("models/v_98k.mdl" -> "models/jp_v_98k.mdl", "player/gerattack.wav" -> "player/jp/gerattack.wav") and the German Axis
  * keep their own kit. */
 #define DOD_JAPAN_BODY "jp-inf"
 void Dod_SetJapanEnabled(int on);
@@ -218,7 +218,7 @@ int Dod_JapanEnabled(void);
 /* Only an Axis player can be Japanese; joining the Allies clears it. Returns the flag as set. */
 int Dod_SetPlayerJapan(int player_index, int on);
 int Dod_PlayerIsJapan(int player_index);
-/* The jp/ copy of a model or sound path the pack replaces, else path itself (NULL stays NULL). */
+/* The Japan copy of a model or sound path the pack replaces, else path itself (NULL stays NULL). */
 const char *Dod_JapanAsset(const char *path);
 /* Dod_JapanAsset for a Japanese player, path itself for anyone else. */
 const char *Dod_PlayerAsset(int player_index, const char *path);

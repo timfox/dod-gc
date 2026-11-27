@@ -38,7 +38,7 @@ usage: scripts/build-lean-iso.sh [options]
                    DIR/film-<map>.cfg into listenserver.cfg, so the listen map plays its shots; needs --listen.
                    DIR/models/player/<body>/<body>.mdl, when there, replaces that team body on this disc
   --japan [DIR]    offer Imperial Japan on the side menu (dod_japan 1): stage the Japan pack (DIR, default
-                   assets/pearl_harbor/source_art/dod_jp_skins/dod or \$DODGC_JAPAN_PACK) under jp/ names
+                   assets/pearl_harbor/source_art/dod_jp_skins/dod or \$DODGC_JAPAN_PACK) under Japan names (models/jp_*, sound/*/jp/)
   --skip-stage     reuse existing lean cache trees
   -h, --help
 

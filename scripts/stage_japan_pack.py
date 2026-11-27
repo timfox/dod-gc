@@ -3,14 +3,15 @@
 
 The pack (assets/pearl_harbor/source_art/dod_jp_skins/dod) is a conversion that ships under the retail Axis file
 names. Copied over the retail files it would turn every Axis soldier Japanese; the port keeps the German Axis and
-offers Imperial Japan as its own side (src/dod_game.c, Dod_JapanAsset), so the files go under jp/ names instead:
+offers Imperial Japan as its own side (src/dod_game.c, Dod_JapanAsset), so the files go under other names instead
+(models get a jp_ prefix because the GameCube engine mirrors studio models by file name, gc_studio/<name>.mdl):
 
-  models/v_98k.mdl                     -> models/jp/v_98k.mdl
+  models/v_98k.mdl                     -> models/jp_v_98k.mdl
   sound/weapons/kar_shoot.wav          -> sound/weapons/jp/kar_shoot.wav
   sound/player/gerattack.wav           -> sound/player/jp/gerattack.wav
   models/player/axis-inf/axis-inf.mdl  -> models/player/jp-inf/jp-inf.mdl (and the T texture file)
 
-The list of files is read from the DOD_JP(...) table in src/dod_game.c, so the game and the disc cannot disagree.
+The list of files is read from the DOD_JPM(...) / DOD_JP(...) table in src/dod_game.c, so the game and the disc cannot disagree.
 Sounds above 22050 Hz (the pack's voice lines are 44100 Hz) are resampled to retail's 22050 Hz mono 16 bit with
 ffmpeg when it is installed, which halves their ARAM cost.
 """
@@ -27,17 +28,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY = re.compile(r'DOD_JP\("([^"]+/)",\s*"([^"]+)"\)')
+MODEL_ENTRY = re.compile(r'DOD_JPM\("([^"]+)"\)')
 JAPAN_BODY = "jp-inf"
 RETAIL_RATE = 22050
 
 
 def pack_assets(game_c: Path) -> list[tuple[str, str]]:
 	"""(retail path, jp path) pairs, model paths from the game dir, sound paths from sound/."""
-	pairs = []
-	for directory, name in ENTRY.findall(game_c.read_text()):
+	text = game_c.read_text()
+	pairs = [("models/" + name, "models/jp_" + name) for name in MODEL_ENTRY.findall(text)]
+	for directory, name in ENTRY.findall(text):
 		pairs.append((directory + name, directory + "jp/" + name))
 	if not pairs:
-		raise SystemExit(f"error: no DOD_JP entries in {game_c}")
+		raise SystemExit(f"error: no DOD_JPM / DOD_JP entries in {game_c}")
 	return pairs
 
 
@@ -75,6 +78,11 @@ def copy_sound(src: Path, dst: Path) -> bool:
 def remove(lean: Path, pairs: list[tuple[str, str]]) -> int:
 	"""Take a previous disc's Japan files back out, so a build without --japan is what it was."""
 	removed = 0
+	for _, jp in pairs:
+		path = lean / disc_path(jp)
+		if jp.startswith("models/jp_") and path.is_file():
+			path.unlink()
+			removed += 1
 	folders = {(lean / disc_path(jp)).parent for _, jp in pairs} | {lean / "models/player" / JAPAN_BODY}
 	for folder in sorted(folders):
 		if folder.is_dir() and folder.name in ("jp", JAPAN_BODY):
@@ -125,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
 	pack = args.pack or ROOT / "assets/pearl_harbor/source_art/dod_jp_skins/dod"
 	counts = stage(pack, args.lean, pairs)
 	print(f"japan: staged {counts['models']} models and {counts['sounds']} sounds "
-	      f"({counts['resampled']} resampled to {RETAIL_RATE} Hz) under jp/ names")
+	      f"({counts['resampled']} resampled to {RETAIL_RATE} Hz) under Japan names")
 	return 0
 
 

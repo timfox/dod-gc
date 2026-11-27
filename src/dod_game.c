@@ -681,19 +681,22 @@ int Dod_PlayerIsJapan(int player_index)
 	return dod_valid_player(player_index) && g_dod_players[player_index].connected && g_dod_players[player_index].japan;
 }
 
-/* Every file of the pack that differs from retail DoD: dir + file is the retail path, dir + "jp/" + file the staged copy. */
+/* Every file of the pack that differs from retail DoD. Models get a jp_ prefix in models/ (the GameCube engine mirrors
+ * studio models by file name, gc_studio/<name>.mdl, so a jp/ folder would collide with the German ones); sounds go under
+ * a jp/ folder beside the retail ones. */
+#define DOD_JPM(file) { "models/" file, "models/jp_" file }
 #define DOD_JP(dir, file) { dir file, dir "jp/" file }
 static const struct { const char *retail, *japan; } g_japan_assets[] = {
-	DOD_JP("models/", "p_k43_l.mdl"), DOD_JP("models/", "p_k43.mdl"), DOD_JP("models/", "p_k98_l.mdl"), DOD_JP("models/", "p_k98.mdl"),
-	DOD_JP("models/", "p_k98s_l.mdl"), DOD_JP("models/", "p_k98s.mdl"), DOD_JP("models/", "p_luger.mdl"), DOD_JP("models/", "p_mg34bd.mdl"),
-	DOD_JP("models/", "p_mg34bu.mdl"), DOD_JP("models/", "p_mg34.mdl"), DOD_JP("models/", "p_mg34pr.mdl"), DOD_JP("models/", "p_mg34sr.mdl"),
-	DOD_JP("models/", "p_mg42bd.mdl"), DOD_JP("models/", "p_mg42bu.mdl"), DOD_JP("models/", "p_mg42.mdl"), DOD_JP("models/", "p_mg42pr.mdl"),
-	DOD_JP("models/", "p_mg42sr.mdl"), DOD_JP("models/", "p_mp40.mdl"), DOD_JP("models/", "p_spade.mdl"), DOD_JP("models/", "p_stg44.mdl"),
-	DOD_JP("models/", "p_stick.mdl"), DOD_JP("models/", "v_98k.mdl"), DOD_JP("models/", "v_k43.mdl"), DOD_JP("models/", "v_luger.mdl"),
-	DOD_JP("models/", "v_mg34.mdl"), DOD_JP("models/", "v_mg42.mdl"), DOD_JP("models/", "v_mp40.mdl"), DOD_JP("models/", "v_mp44.mdl"),
-	DOD_JP("models/", "v_scoped98k.mdl"), DOD_JP("models/", "v_spade.mdl"), DOD_JP("models/", "v_stick.mdl"), DOD_JP("models/", "w_98k.mdl"),
-	DOD_JP("models/", "w_k43.mdl"), DOD_JP("models/", "w_luger.mdl"), DOD_JP("models/", "w_mg34.mdl"), DOD_JP("models/", "w_mg42.mdl"),
-	DOD_JP("models/", "w_mp40.mdl"), DOD_JP("models/", "w_mp44.mdl"), DOD_JP("models/", "w_scoped98k.mdl"), DOD_JP("models/", "w_stick.mdl"),
+	DOD_JPM("p_k43_l.mdl"), DOD_JPM("p_k43.mdl"), DOD_JPM("p_k98_l.mdl"), DOD_JPM("p_k98.mdl"),
+	DOD_JPM("p_k98s_l.mdl"), DOD_JPM("p_k98s.mdl"), DOD_JPM("p_luger.mdl"), DOD_JPM("p_mg34bd.mdl"),
+	DOD_JPM("p_mg34bu.mdl"), DOD_JPM("p_mg34.mdl"), DOD_JPM("p_mg34pr.mdl"), DOD_JPM("p_mg34sr.mdl"),
+	DOD_JPM("p_mg42bd.mdl"), DOD_JPM("p_mg42bu.mdl"), DOD_JPM("p_mg42.mdl"), DOD_JPM("p_mg42pr.mdl"),
+	DOD_JPM("p_mg42sr.mdl"), DOD_JPM("p_mp40.mdl"), DOD_JPM("p_spade.mdl"), DOD_JPM("p_stg44.mdl"),
+	DOD_JPM("p_stick.mdl"), DOD_JPM("v_98k.mdl"), DOD_JPM("v_k43.mdl"), DOD_JPM("v_luger.mdl"),
+	DOD_JPM("v_mg34.mdl"), DOD_JPM("v_mg42.mdl"), DOD_JPM("v_mp40.mdl"), DOD_JPM("v_mp44.mdl"),
+	DOD_JPM("v_scoped98k.mdl"), DOD_JPM("v_spade.mdl"), DOD_JPM("v_stick.mdl"), DOD_JPM("w_98k.mdl"),
+	DOD_JPM("w_k43.mdl"), DOD_JPM("w_luger.mdl"), DOD_JPM("w_mg34.mdl"), DOD_JPM("w_mg42.mdl"),
+	DOD_JPM("w_mp40.mdl"), DOD_JPM("w_mp44.mdl"), DOD_JPM("w_scoped98k.mdl"), DOD_JPM("w_stick.mdl"),
 	DOD_JP("weapons/", "k43_reload_clipin.wav"), DOD_JP("weapons/", "k43_reload_clipout.wav"), DOD_JP("weapons/", "k43_shoot.wav"),
 	DOD_JP("weapons/", "kar_shoot.wav"), DOD_JP("weapons/", "luger_draw_pullslide.wav"), DOD_JP("weapons/", "luger_shoot.wav"),
 	DOD_JP("weapons/", "mg34_shoot.wav"), DOD_JP("weapons/", "mg42_shoot.wav"), DOD_JP("weapons/", "mgbolt.wav"),
@@ -717,6 +720,7 @@ static const struct { const char *retail, *japan; } g_japan_assets[] = {
 	DOD_JP("player/", "gerusepanzerschreck.wav"), DOD_JP("player/", "gerwin.wav"), DOD_JP("player/", "geryessir.wav"),
 };
 #undef DOD_JP
+#undef DOD_JPM
 #define DOD_JAPAN_ASSETS ((int)(sizeof(g_japan_assets) / sizeof(g_japan_assets[0])))
 
 const char *Dod_JapanAsset(const char *path)

@@ -140,7 +140,7 @@ private:
 	DodViewSoundEvent m_viewSounds[DOD_VIEW_SOUND_MAX];
 };
 
-/* The model or sound a weapon's holder uses: an Imperial Japan player gets the pack's jp/ copy (Dod_PlayerAsset). */
+/* The model or sound a weapon's holder uses: an Imperial Japan player gets the pack's Japan copy (Dod_PlayerAsset). */
 static const char *DodW_Asset( CBasePlayer *pPlayer, const char *path )
 {
 	return pPlayer ? Dod_PlayerAsset( pPlayer->entindex(), path ) : path;

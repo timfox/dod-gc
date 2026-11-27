@@ -507,7 +507,7 @@ void DodGC_PrecacheTeamBodies( void )
 #endif
 
 /* The pack's katana and grenade for a Japanese player, at kit time: the crowbar and hand grenade deploys (patched in by
- * the integrator) take their models from Dod_GetWeaponModels, which gives a Japanese player the jp/ copies, and a
+ * the integrator) take their models from Dod_GetWeaponModels, which gives a Japanese player the Japan copies, and a
  * deploy needs its models precached. CDodWeapon::Deploy loads the guns' own. */
 static void DodGC_PrecacheJapanKit( int index )
 {

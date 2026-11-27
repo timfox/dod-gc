@@ -43,7 +43,8 @@ class StageJapanPackTests(unittest.TestCase):
 		self.assertIn("player/gerattack.wav", retail)
 		self.assertNotIn("models/v_panzerschreck.mdl", retail)
 		for r, jp in self.pairs:
-			self.assertEqual(jp, r.rsplit("/", 1)[0] + "/jp/" + r.rsplit("/", 1)[1])
+			head, name = r.rsplit("/", 1)
+			self.assertEqual(jp, "models/jp_" + name if head == "models" else head + "/jp/" + name)
 
 	def test_stage_and_remove(self):
 		with tempfile.TemporaryDirectory() as tmp:
@@ -52,14 +53,14 @@ class StageJapanPackTests(unittest.TestCase):
 			(lean / "models").mkdir(parents=True)
 			(lean / "models/v_98k.mdl").write_bytes(b"retail")
 			self.assertEqual(stage_japan_pack.main(["--lean", str(lean), "--pack", str(pack)]), 0)
-			self.assertEqual((lean / "models/jp/v_98k.mdl").read_bytes(), b"IDSTmodels/v_98k.mdl")
+			self.assertEqual((lean / "models/jp_v_98k.mdl").read_bytes(), b"IDSTmodels/v_98k.mdl")
 			self.assertEqual((lean / "models/v_98k.mdl").read_bytes(), b"retail")	# the German Axis keep theirs
 			self.assertTrue((lean / "sound/weapons/jp/kar_shoot.wav").is_file())
 			self.assertTrue((lean / "sound/player/jp/gerattack.wav").is_file())
 			self.assertEqual((lean / "models/player/jp-inf/jp-inf.mdl").read_bytes(), b"IDSTbody")
 			self.assertEqual((lean / "models/player/jp-inf/jp-infT.mdl").read_bytes(), b"IDSTtex")
 			self.assertEqual(stage_japan_pack.main(["--lean", str(lean), "--remove"]), 0)
-			self.assertFalse((lean / "models/jp").exists())
+			self.assertFalse((lean / "models/jp_v_98k.mdl").exists())
 			self.assertFalse((lean / "sound/player/jp").exists())
 			self.assertFalse((lean / "models/player/jp-inf").exists())
 			self.assertEqual((lean / "models/v_98k.mdl").read_bytes(), b"retail")
