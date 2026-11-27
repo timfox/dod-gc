@@ -25,7 +25,6 @@ def extract_dol(iso: Path, out: Path):
 
 START = None
 SEG_FILES: dict[str, str] = {}
-RESUME = ['']
 SPLIT = None        # 'PHSEG<n>': the film changes to the harbour map at this segment (--newmap-split)
 HARBOR_MAP = 'ph_full_attack_harbor'
 
@@ -143,21 +142,22 @@ def patch_cfg(text: str, chain: str) -> str:
         out = out[i0:i1 + 1] + out[:i0] + out[i1 + 1:]
     out = segment_chain(out)
     if SPLIT:
-        # The map change: the segment hand-over sets PH_RESUME to the segment and changes level; on
-        # the new map listenserver.cfg runs again and ends with PH_RESUME (first boot: gamecube.cfg
-        # sets it to the opening line).
+        # The map change: the segment hand-over points the game's listen-server config (cvar
+        # lservercfgfile, run by the game on every level start) at ph/harbor.cfg and changes level.
+        # ph/harbor.cfg repeats the film settings and goes on with the segment; the aliases survive.
         hit = False
         for i, l in enumerate(out):
             m = re.match(r'alias (%s) "(.*)"$' % SPLIT, l)
             if m:
                 out[i] = f'alias {SPLIT}_GO "{m.group(2)}"'
-                out.insert(i + 1, f'alias {SPLIT} "alias PH_RESUME {SPLIT}_GO; changelevel {HARBOR_MAP}"')
+                out.insert(i + 1, f'alias {SPLIT} "lservercfgfile ph/harbor.cfg; changelevel {HARBOR_MAP}"')
                 hit = True
                 break
         assert hit, 'no ' + SPLIT
+        i0 = next(i for i, l in enumerate(out) if l.startswith('// >>> film block'))
         i1 = next(i for i, l in enumerate(out) if l.startswith('// <<< film block'))
-        RESUME[0] = out[i1 - 1].strip()
-        out[i1 - 1] = 'PH_RESUME'
+        keep = [l for l in out[i0 + 1:i1 - 1] if not l.startswith(('alias ', 'exec ', 'unalias '))]
+        SEG_FILES['ph/harbor.cfg'] = '\n'.join(keep + [f'{SPLIT}_GO']) + '\n'
     if os.environ.get('PH_CFG_EXTRA'):        # test switch: extra console lines at the top
         out = os.environ['PH_CFG_EXTRA'].split(';') + out
     if os.environ.get('PH_CFG_MARKERS'):
@@ -597,16 +597,11 @@ def main():
                 data = jp_core                                      # the Japanese soldier's core
             if jp_skins and info.filename == 'gc_studio/axis-inft.mdl':
                 data = jp_skins
-            if SPLIT and info.filename.lower() == 'gamecube.cfg':
-                autoexec_info = info; boot_cfg = data; continue     # boot script: written after listenserver.cfg
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():
                 data = (dod / info.filename).read_bytes()      # the chart map's copies win over the v29 ones
             zout.writestr(info, data, compress_type=info.compress_type)
-        if SPLIT:
-            zout.writestr(autoexec_info, f'alias PH_RESUME "{RESUME[0]}"\n'.encode('latin-1') + boot_cfg,
-                          compress_type=autoexec_info.compress_type)
     shutil.move(tmp, pk3)
     for rel in filter(None, os.environ.get('PH_DROP_FILES', '').split(':')):   # test switch
         (dod / rel).unlink(missing_ok=True); print('dropped', rel)
