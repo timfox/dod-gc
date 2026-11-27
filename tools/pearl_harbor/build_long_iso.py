@@ -70,8 +70,8 @@ def segment_chain(out: list[str]) -> list[str]:
     return keep[:ins] + hand + [f'exec ph/s{seg0}.cfg'] + keep[ins:]
 
 ZOO = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/out/asset_zoo/archipelago-32'
-VIEW_SETS = {'ze': 'Mitsubishi_A6M2_Zero', 'va': 'Aichi_D3A1_Val', 'ka': 'Nakajima_B5N2_Kate',
-             'p4': 'Curtiss_P_40B_Warhawk', 'p3': 'Curtiss_P_36C_Hawk'}
+# the P-40B and P-36C sets are left out until a shot uses them: their 1 MB of ARAM goes to the 256 px ships
+VIEW_SETS = {'ze': 'Mitsubishi_A6M2_Zero', 'va': 'Aichi_D3A1_Val', 'ka': 'Nakajima_B5N2_Kate'}
 # 16 headings x {0, 20, 50, -35} degrees of the 114-view capture (0-31 at 0, 32-63 at 20, 64-95 at 50,
 # 97-112 at -35); the engine picks one per frame (ref/gx/r_sprite.c R_GCFilmViewTex)
 VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [64 + a * 2 for a in range(16)] + [97 + a for a in range(16)]
@@ -308,7 +308,7 @@ def main():
             # stay in every shot without a card and the world display list on disc is untouched
             hide = {}
             for k, sh in pl:
-                lo, hi = si.SHIPS[k][1], si.SHIPS[k][2]
+                lo, hi = si.SHIPS[k]['lo'], si.SHIPS[k]['hi']
                 hide.setdefault(sh, []).append('_'.join(str(int(v)) for v in (*lo, *hi)))
             chain = '\n'.join(re.sub(r'^alias (SQ\d+_SH\d+) "', lambda m: f'alias {m.group(1)} "ph_hide {"/".join(hide.get(m.group(1), [])) or 0}; ', l)
                               for l in chain.splitlines())

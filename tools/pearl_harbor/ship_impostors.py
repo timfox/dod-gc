@@ -13,13 +13,19 @@ import re
 import struct
 from pathlib import Path
 
-ZOO = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/out/asset_zoo/archipelago-32'
+ZOO = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/out/asset_zoo'
 
-# key: (asset_zoo folder, proxy box min, proxy box max (GoldSrc units, from build_full_attack_scene.py),
-#       card centre, card yaw (bow heading), hull length the views are scaled to)
+# key: source view folder (NN.png), proxy box min/max (GoldSrc units, build_full_attack_scene.py),
+#      card centre, card yaw (bow heading), hull length the views are scaled to, hero (256 px views)
 SHIPS = {
-    'az': ('USS_Arizona_BB39_Battleship', (-950, -1560, -90), (-450, -540, 480), (-700, -1050, 104), 90.0, 1010.0),
+    # 512 px waterline bake (hull cut at the waterline) from asset_zoo/arizona-waterline
+    'az': dict(src=ZOO / 'arizona-waterline/USS_Arizona_BB39_Battleship', lo=(-950, -1560, -90), hi=(-450, -540, 480),
+               c=(-700, -1050, 115), yaw=90.0, length=1010.0, hero=True),
+    'nv': dict(src=ZOO / 'dense-masters/USS_Nevada_BB_36_Battleship', lo=(1660, -2245, -90), hi=(2340, -2015, 300),
+               c=(2000, -2130, 140), yaw=0.0, length=670.0, hero=True),
 }
+HERO_IDS = set(range(32))     # 256 px with mips for the 0 and 20 degree headings; 128 px for the rest
+
 WATER_Z = 10          # harbour water plane in ph_full_attack: proxy vertices cut by it stay
 SINK_Z = -60          # where the proxy's other vertices go (under the water, out of sight)
 
@@ -41,15 +47,22 @@ def append_views(gct: Path, keys) -> int:
     first = (12 + n * 28 + 31) & ~31
     table = [d[12 + i * 28:12 + (i + 1) * 28] for i in range(n)]
     data = bytearray(d[first:first + data_bytes])
+    def cmpr_chain(im, size, levels):
+        out = b''
+        for lv in range(levels):
+            sz = size >> lv
+            px = np.asarray(im.resize((sz, sz), Image.LANCZOS))
+            out += gx_cmpr_encode_blocks(px[..., :3].copy(), px[..., 3] >= 128)
+        return out
     for key in keys:
-        folder = ZOO / SHIPS[key][0] / 'frames'
+        sh = SHIPS[key]
         for i, name in enumerate(view_names(key)):
-            im = Image.open(folder / f'{i:02d}.png').convert('RGBA').resize((128, 128), Image.LANCZOS)
-            px = np.asarray(im)
-            cm = gx_cmpr_encode_blocks(px[..., :3].copy(), px[..., 3] >= 128)
+            im = Image.open(sh['src'] / f'{i:02d}.png').convert('RGBA')
+            size, levels = (256, 3) if sh['hero'] and i in HERO_IDS else (128, 1)
+            cm = cmpr_chain(im, size, levels)
             while len(data) % 32:
                 data.append(0)
-            table.append(name.encode().ljust(16, b'\0') + struct.pack('>HHBBHI', 128, 128, 1, 1 | 4, 0, len(data)))
+            table.append(name.encode().ljust(16, b'\0') + struct.pack('>HHBBHI', size, size, levels, 1 | 4, 0, len(data)))
             data += cm
     n2 = len(table)
     first2 = (12 + n2 * 28 + 31) & ~31
@@ -64,7 +77,7 @@ def card_sprite(key: str) -> bytes:
     the size reference for the card."""
     from PIL import Image
     # 64 px: a 128 px frame goes down the engine's HUD hi-res path (kept in ARAM, never drawn in the world)
-    im = Image.open(ZOO / SHIPS[key][0] / 'frames' / '04.png').convert('RGBA').resize((64, 64), Image.LANCZOS)
+    im = Image.open(SHIPS[key]['src'] / '04.png').convert('RGBA').resize((64, 64), Image.LANCZOS)
     rgb = im.convert('RGB').quantize(255)
     pal = rgb.getpalette()[:255 * 3]
     pal += [0] * (255 * 3 - len(pal)) + [0, 0, 255]           # index 255: transparent (alpha test)
@@ -85,7 +98,7 @@ def add_cards(bsp: Path, placements) -> int:
     ents = data[off:off + size].decode('latin-1').rstrip('\0')
     add = ''
     for i, (key, shot) in enumerate(placements):
-        _, _, _, c, yaw, length = SHIPS[key]
+        c, yaw, length = SHIPS[key]['c'], SHIPS[key]['yaw'], SHIPS[key]['length']
         scale = length * 210.0 / 190.0 / 64.0          # views frame 210 cm of a 190 cm hull in 128 px
         add += ('{\n"classname" "film_imposter"\n"model" "sprites/ph_iv_%s_8dir.spr"\n"origin" "%d %d %d"\n'
                 '"angles" "0 %d 0"\n"scale" "%.2f"\n"shot" "%s"\n"priority" "0"\n"targetname" "PH_IV_%s_%s"\n}\n'
@@ -115,7 +128,7 @@ def sink_proxies(gcd: Path, keys) -> int:
             if z == WATER_Z:
                 continue
             for key in keys:
-                lo, hi = SHIPS[key][1], SHIPS[key][2]
+                lo, hi = SHIPS[key]['lo'], SHIPS[key]['hi']
                 if lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] and lo[2] <= z <= hi[2]:
                     struct.pack_into('>h', d, at + 4, SINK_Z)
                     moved += 1

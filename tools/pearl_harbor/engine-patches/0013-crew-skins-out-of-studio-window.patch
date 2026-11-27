@@ -1,0 +1,31 @@
+--- a/ref/gx/r_image.c
++++ b/ref/gx/r_image.c
+@@ -1681,15 +1681,23 @@
+ 	if(( tex = GL_TextureForName( name )) != NULL )
+ 		return tex - r_images;
+ 	tex = GL_AllocTexture( name, TF_NOMIPMAP );
+-	r_gc_studio_skins_in_arena = true;
+-	dst = (byte *)R_GCAllocStudioSkinOverflow( tex, bytes );
+-	r_gc_studio_skins_in_arena = in_arena;
+-	/* Body skins in the effect block's idle top before the heap: the
+-	 * Pearl Harbor film crew's 20 skins took 40 KiB of a 66 KiB heap. */
++	/* Crew bodies (models/player/) go to the effect block's top first: in the
++	 * studio skin window, view models loaded later in the film overwrote them
++	 * (Pearl Harbor full run: the US crew turned to noise from SQ02 on). */
++	dst = NULL;
++	if( Q_strstr( name, "models/player/" ) && ( dst = R_GCAllocFxPixelsTop( bytes )) != NULL )
++		tex->gc_pixels_base = dst;
++	if( !dst )
++	{
++		r_gc_studio_skins_in_arena = true;
++		dst = (byte *)R_GCAllocStudioSkinOverflow( tex, bytes );
++		r_gc_studio_skins_in_arena = in_arena;
++	}
+ 	if( !dst && ( dst = R_GCAllocFxPixelsTop( bytes )) != NULL )
+ 		tex->gc_pixels_base = dst;
+ 	if( !dst )
+ 		dst = (byte *)R_GCAllocMip( tex, 0, bytes );
++
+ 	if( !dst )
+ 	{
+ 		static int baked_fail_logs;
