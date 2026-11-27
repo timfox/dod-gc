@@ -1,0 +1,202 @@
+"""Refit the short cut onto the Harbor fleet map (chart frame), shot by shot, with a subject per shot.
+
+refit.py carried a shot across by the landmark nearest the camera's aim. That breaks where the v29
+film map staged a shot in the wrong zone (v29's loc_for() matched "ward" inside "toward", so four
+Arizona shots were framed on the Ward graybox) and where a v29 zone has no place on the chart map
+(the carrier, the harbour entrance, Opana, the outlying airfields). Here every shot names:
+
+    SUBJECT  where it is on the chart map (a landmark),
+    ANCHOR   the v29 point the shot was framed around (a ship, or the v29 zone it was staged in),
+
+and the camera, cast, fx and props are carried across relative to the anchor: scaled by the metres
+ratio, rotated to the chart's Battleship Row heading and re-anchored on the subject.
+Shots whose place does not exist on the chart map are listed in MISSING and left as they are.
+
+usage: refit2.py SRC_FILM DST_FILM [SHOT ...]      (all shots in PLAN when none given; DST is rebuilt)
+"""
+from __future__ import annotations
+
+import json
+import math
+import shutil
+import sys
+from pathlib import Path
+
+SCALE = 3.0 / 5.46
+ROW_DEG = math.degrees(math.atan2(588 - (-84), 1536 - 732))     # California -> Nevada in the chart
+
+
+def chart(px, py):
+    return ((px - 2100) * 3.0, (1060 - py) * 3.0)
+
+
+# subjects on the chart map (world units)
+SUBJECTS = {
+    'Arizona': (1365.0, 435.0), 'Oklahoma': (1050.0, 90.0), 'West Virginia': (1242.0, 240.0),
+    'California': (732.0, -84.0), 'Nevada': (1536.0, 588.0), 'Maryland': chart(2433, 1014),
+    'Tennessee': chart(2496, 964), 'Ford Island': (570.0, 300.0), 'Luke Field': chart(2222, 966),
+    'Dry Dock': (690.0, -870.0), 'Navy Yard piers': chart(2490, 1270), 'North bank': chart(2500, 420),
+}
+# v29 anchors: the ships on its straight Battleship Row and the centres of its staged zones
+V29 = {
+    'Arizona': (-700.0, -1050.0), 'Oklahoma': (0.0, -1050.0), 'West Virginia': (690.0, -1050.0),
+    'California': (1380.0, -1050.0), 'Nevada dock': (2000.0, -2150.0), 'Ford Island': (0.0, -120.0),
+    'ward': (-1200.0, 2000.0), 'airfield': (2350.0, 500.0), 'north_shore': (0.0, 1450.0),
+    'rescue': (-1700.0, -1500.0), 'aftermath': (0.0, -2500.0), 'carrier': (-2350.0, 2450.0),
+}
+SHIPS = ('Arizona', 'Oklahoma', 'West Virginia', 'California')
+
+# shot: (subject, v29 anchor or 'ship' for the v29 ship nearest the aim). Harbour and Battleship Row
+# first (milestone 1); the rest follow.
+PLAN = {
+    # Battleship Row (v29 battleship_row zone)
+    'SQ05_SH001': ('Ford Island', 'Ford Island'), 'SQ05_SH002': ('Arizona', 'ship'),
+    'SQ05_SH004': ('Arizona', 'ship'), 'SQ05_SH005': ('West Virginia', 'West Virginia'),
+    'SQ05_SH006': ('Oklahoma', 'Oklahoma'), 'SQ05_SH008': ('Ford Island', 'West Virginia'),
+    'SQ05_SH009': ('Oklahoma', 'Oklahoma'), 'SQ05_SH010': ('Oklahoma', 'Ford Island'),
+    'SQ05_SH011': ('Arizona', 'Arizona'), 'SQ06_SH001': ('Arizona', 'Arizona'),
+    'SQ06_SH004': ('Arizona', 'Oklahoma'), 'SQ06_SH006': ('Arizona', 'West Virginia'),
+    'SQ06_SH008': ('Oklahoma', 'Ford Island'), 'SQ06_SH011': ('Arizona', 'Arizona'),
+    'SQ08_SH007': ('Nevada', 'Oklahoma'), 'SQ10_SH002': ('Nevada', 'West Virginia'),
+    'SQ12_SH003': ('Arizona', 'Oklahoma'), 'SQ12_SH006': ('Oklahoma', 'Arizona'),
+    # Battleship Row shots v29 framed on the Ward graybox ("toward" matched "ward")
+    'SQ05_SH003': ('West Virginia', 'ward'), 'SQ06_SH002': ('Arizona', 'ward'),
+    'SQ06_SH003': ('Arizona', 'ward'), 'SQ06_SH005': ('Arizona', 'ward'), 'SQ06_SH007': ('Arizona', 'ward'),
+    'SQ09_SH004': ('Ford Island', 'ward'), 'SQ09_SH006': ('Nevada', 'ward'),
+    'SQ10_SH008': ('Dry Dock', 'ward'),
+    # rescue in the harbour
+    'SQ08_SH003': ('Arizona', 'rescue'), 'SQ08_SH004': ('West Virginia', 'rescue'),
+    'SQ12_SH001': ('Arizona', 'rescue'), 'SQ12_SH004': ('Ford Island', 'rescue'),
+    'SQ12_SH010': ('Arizona', 'rescue'),
+    # Navy Yard, dry dock, Nevada
+    'SQ08_SH008': ('Nevada', 'Nevada dock'), 'SQ09_SH007': ('Nevada', 'Nevada dock'),
+    'SQ10_SH001': ('Nevada', 'Nevada dock'), 'SQ10_SH003': ('Navy Yard piers', 'Nevada dock'),
+    'SQ10_SH004': ('Dry Dock', 'Nevada dock'), 'SQ10_SH006': ('Nevada', 'Nevada dock'),
+    'SQ10_SH007': ('Dry Dock', 'Nevada dock'), 'SQ10_SH009': ('Dry Dock', 'Nevada dock'),
+    'SQ10_SH010': ('Navy Yard piers', 'Nevada dock'), 'SQ12_SH005': ('Dry Dock', 'Nevada dock'),
+    # harbour wides
+    'SQ12_SH008': ('Ford Island', 'carrier'),
+}
+# the v29 zones with no place on the chart map (it covers the harbour, about 2.3 x 1.7 km)
+MISSING = {
+    'SQ01_SH001': 'carrier force at sea', 'SQ01_SH003': 'carrier deck', 'SQ01_SH004': 'carrier deck',
+    'SQ01_SH005': 'carrier force at sea', 'SQ01_SH006': 'carrier force at sea',
+    'SQ08_SH001': 'carrier deck (first wave lands back)',
+    'SQ02_SH001': 'harbour entrance (USS Ward)', 'SQ02_SH004': 'harbour entrance (USS Ward)',
+    'SQ02_SH005': 'harbour entrance (USS Ward)', 'SQ03_SH003': 'Opana radar station',
+    'SQ04_SH004': 'Wheeler Field', 'SQ07_SH001': 'Wheeler Field', 'SQ07_SH002': 'Hickam Field',
+    'SQ07_SH003': 'Ewa Field', 'SQ07_SH004': 'Kaneohe', 'SQ07_SH005': 'airfield AA (Hickam/Wheeler)',
+    'SQ07_SH007': 'airfield (fighter takeoff, Haleiwa/Wheeler)', 'SQ07_SH009': 'airfield (medical aid)',
+    'SQ07_SH010': 'airfield after strike', 'SQ07_SH101': 'Wheeler Field (strafe chase)',
+    'SQ07_SH103': 'Wheeler Field (ground spectator)',
+}
+Z_FLOOR = 40.0
+
+
+def aim_point(cam_key):
+    t, x, y, z, pitch, yaw = cam_key[:6]
+    d = (z - 20.0) / math.tan(math.radians(pitch)) if pitch > 1.0 else 1500.0
+    d = max(300.0, min(d, 4000.0))
+    return (x + math.cos(math.radians(yaw)) * d, y + math.sin(math.radians(yaw)) * d)
+
+
+def anchor_of(cam_keys, anchor):
+    if anchor != 'ship':
+        return V29[anchor]
+    ax, ay = aim_point(cam_keys[len(cam_keys) // 2])
+    return min((V29[s] for s in SHIPS), key=lambda p: math.dist((ax, ay), p))
+
+
+def mapper(v, c):
+    r = math.radians(ROW_DEG)
+    cs, sn = math.cos(r), math.sin(r)
+
+    def xy(x, y):
+        dx, dy = (x - v[0]) * SCALE, (y - v[1]) * SCALE
+        return c[0] + cs * dx - sn * dy, c[1] + sn * dx + cs * dy
+    return xy
+
+
+def cam_z(v):
+    return max(Z_FLOOR, v * SCALE)
+
+
+def cast_z(v):
+    """v29 floors (deck 75, airfield 36, rescue boats 8) onto the chart map (deck 19, land 24, water)."""
+    if v >= 60:
+        return 20.0
+    if v >= 20:
+        return 24.0
+    return max(0.0, v * SCALE)
+
+
+def fx_z(v):
+    return max(Z_FLOOR, v * SCALE) if v > 60 else max(0.0, v * SCALE)
+
+
+def refit_shot(src: Path, dst: Path, shot: str):
+    subject, anchor = PLAN[shot]
+    cam_lines = (src / f'{shot}.cam').read_text().splitlines()
+    keys = [list(map(float, l.split()[1:9])) for l in cam_lines if l.startswith('key ')]
+    av = anchor_of(keys, anchor)
+    xy = mapper(av, SUBJECTS[subject])
+    out = []
+    for l in cam_lines:
+        w = l.split()
+        if w and w[0] == 'key':
+            x, y = xy(float(w[2]), float(w[3]))
+            w[2], w[3], w[4] = '%.1f' % x, '%.1f' % y, '%.1f' % cam_z(float(w[4]))
+            w[6] = '%.2f' % (float(w[6]) + ROW_DEG)
+            l = ' '.join(w)
+        out.append(l)
+    (dst / f'{shot}.cam').write_text('\n'.join(out) + '\n')
+    out = []
+    for l in (src / f'{shot}.act').read_text().splitlines():
+        w = l.split()
+        if w and w[0] in ('key', 'pkey'):
+            x, y = xy(float(w[2]), float(w[3]))
+            z = float(w[4])
+            w[2], w[3], w[4] = '%.1f' % x, '%.1f' % y, '%.1f' % (cast_z(z) if w[0] == 'key' else cam_z(z))
+            if w[0] == 'key' and w[5] != '-':
+                w[5] = '%.1f' % (float(w[5]) + ROW_DEG)
+            elif w[0] == 'pkey' and len(w) > 5 and w[5] not in ('-',):
+                try:
+                    w[5] = '%.1f' % (float(w[5]) + ROW_DEG)
+                except ValueError:
+                    pass
+            l = ' '.join(w)
+        elif w and w[0] == 'fx':
+            x, y = xy(float(w[3]), float(w[4]))
+            w[3], w[4], w[5] = '%.1f' % x, '%.1f' % y, '%.1f' % fx_z(float(w[5]))
+            if w[2] == 'tracer':
+                x2, y2 = xy(float(w[6]), float(w[7]))
+                w[6], w[7], w[8] = '%.1f' % x2, '%.1f' % y2, '%.1f' % fx_z(float(w[8]))
+            elif len(w) > 6:
+                w[6] = '%.2f' % (float(w[6]) * max(0.6, SCALE))
+            l = ' '.join(w)
+        out.append(l)
+    (dst / f'{shot}.act').write_text('\n'.join(out) + '\n')
+    return subject, anchor, av
+
+
+def main():
+    src_film, dst_film = Path(sys.argv[1]), Path(sys.argv[2])
+    shots = sys.argv[3:] or list(PLAN)
+    if not sys.argv[3:]:
+        if dst_film.exists():
+            shutil.rmtree(dst_film)
+        shutil.copytree(src_film, dst_film, symlinks=True)
+    record = dst_film / 'newmap_refit.json'
+    done = json.loads(record.read_text()) if record.exists() else {}
+    for shot in shots:
+        subject, anchor, av = refit_shot(src_film / 'cine', dst_film / 'cine', shot)
+        done[shot] = dict(subject=subject, anchor=anchor, v29=av, chart=SUBJECTS[subject])
+        print(shot, '->', subject, 'from', anchor)
+    record.write_text(json.dumps(done, indent=1))
+    print('not on the chart map (left as they are):')
+    for s, why in MISSING.items():
+        print(' ', s, why)
+
+
+if __name__ == '__main__':
+    main()

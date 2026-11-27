@@ -353,7 +353,13 @@ def main():
     if a.newmap:
         # the chart map and the fleet renderer's data (all-imposter-perspective/build.py staging)
         o = a.newmap / 'out'
+        v29_bsp = a.work / 'v29_ph_full_attack.bsp'
+        shutil.copy2(dod / 'maps/ph_full_attack.bsp', v29_bsp)
         shutil.copy2(o / 'all-imposter-perspective/map/ph_full_attack.bsp', dod / 'maps/ph_full_attack.bsp')
+        sys.path.insert(0, str(HERE / 'tools/pearl_harbor/newmap'))
+        import graft
+        print('newmap film entities:', graft.graft(v29_bsp, dod / 'maps/ph_full_attack.bsp',
+              json.loads((a.film / 'newmap_refit.json').read_text()) if (a.film / 'newmap_refit.json').exists() else {}))
         for pack in (o / 'all-imposter-perspective/map/media').iterdir():
             shutil.copy2(pack, dod / 'media' / pack.name)
         shutil.copy2(o / 'fleet-stream/gw_ph_full_attack.gcw', dod / 'media/gw_ph_full_attack.gcw')

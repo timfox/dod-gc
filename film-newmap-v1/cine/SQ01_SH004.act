@@ -1,0 +1,20 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+actor crew_01 axis none 3
+key 0.000 -2386.0 2380.0 151.0 0.00 stand
+key 36.000 -2378.45 2396.98 151.00 0.00 stand
+actor crew_02 axis none 2
+key 0.000 -2362.0 2380.0 151.0 0.00 stand
+key 36.000 -2354.45 2396.98 151.00 0.00 stand
+prop PH_AIR_SQ01_SH004_0 linear -x
+pkey 0.000 -3290.9 3699.6 165.4 -11.55
+pkey 36.000 -1608.99 3355.97 165.40 -11.55
+prop PH_AIR_SQ01_SH004_1 linear -x
+pkey 0.000 -3175.0 3836.7 191.4 -11.55
+pkey 36.000 -1493.00 3493.07 191.40 -11.55
+prop PH_AIR_SQ01_SH004_2 linear -x
+pkey 0.000 -2886.9 3632.0 217.4 -11.55
+pkey 36.000 -1204.90 3288.37 217.40 -11.55
+prop PH_AIR_SQ01_SH004_3 linear -x
+pkey 0.000 -2713.3 3767.5 243.4 -11.55
+pkey 36.000 -1031.30 3423.97 243.40 -11.55

@@ -1,0 +1,506 @@
+{
+ "SQ05_SH001": {
+  "subject": "Ford Island",
+  "anchor": "Ford Island",
+  "v29": [
+   0.0,
+   -120.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ]
+ },
+ "SQ05_SH002": {
+  "subject": "Arizona",
+  "anchor": "ship",
+  "v29": [
+   -700.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ05_SH004": {
+  "subject": "Arizona",
+  "anchor": "ship",
+  "v29": [
+   -700.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ05_SH005": {
+  "subject": "West Virginia",
+  "anchor": "West Virginia",
+  "v29": [
+   690.0,
+   -1050.0
+  ],
+  "chart": [
+   1242.0,
+   240.0
+  ]
+ },
+ "SQ05_SH006": {
+  "subject": "Oklahoma",
+  "anchor": "Oklahoma",
+  "v29": [
+   0.0,
+   -1050.0
+  ],
+  "chart": [
+   1050.0,
+   90.0
+  ]
+ },
+ "SQ05_SH008": {
+  "subject": "Ford Island",
+  "anchor": "West Virginia",
+  "v29": [
+   690.0,
+   -1050.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ]
+ },
+ "SQ05_SH009": {
+  "subject": "Oklahoma",
+  "anchor": "Oklahoma",
+  "v29": [
+   0.0,
+   -1050.0
+  ],
+  "chart": [
+   1050.0,
+   90.0
+  ]
+ },
+ "SQ05_SH010": {
+  "subject": "Oklahoma",
+  "anchor": "Ford Island",
+  "v29": [
+   0.0,
+   -120.0
+  ],
+  "chart": [
+   1050.0,
+   90.0
+  ]
+ },
+ "SQ05_SH011": {
+  "subject": "Arizona",
+  "anchor": "Arizona",
+  "v29": [
+   -700.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ06_SH001": {
+  "subject": "Arizona",
+  "anchor": "Arizona",
+  "v29": [
+   -700.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ06_SH004": {
+  "subject": "Arizona",
+  "anchor": "Oklahoma",
+  "v29": [
+   0.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ06_SH006": {
+  "subject": "Arizona",
+  "anchor": "West Virginia",
+  "v29": [
+   690.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ06_SH008": {
+  "subject": "Oklahoma",
+  "anchor": "Ford Island",
+  "v29": [
+   0.0,
+   -120.0
+  ],
+  "chart": [
+   1050.0,
+   90.0
+  ]
+ },
+ "SQ06_SH011": {
+  "subject": "Arizona",
+  "anchor": "Arizona",
+  "v29": [
+   -700.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ08_SH007": {
+  "subject": "Nevada",
+  "anchor": "Oklahoma",
+  "v29": [
+   0.0,
+   -1050.0
+  ],
+  "chart": [
+   1536.0,
+   588.0
+  ]
+ },
+ "SQ10_SH002": {
+  "subject": "Nevada",
+  "anchor": "West Virginia",
+  "v29": [
+   690.0,
+   -1050.0
+  ],
+  "chart": [
+   1536.0,
+   588.0
+  ]
+ },
+ "SQ12_SH003": {
+  "subject": "Arizona",
+  "anchor": "Oklahoma",
+  "v29": [
+   0.0,
+   -1050.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ12_SH006": {
+  "subject": "Oklahoma",
+  "anchor": "Arizona",
+  "v29": [
+   -700.0,
+   -1050.0
+  ],
+  "chart": [
+   1050.0,
+   90.0
+  ]
+ },
+ "SQ05_SH003": {
+  "subject": "West Virginia",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   1242.0,
+   240.0
+  ]
+ },
+ "SQ06_SH002": {
+  "subject": "Arizona",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ06_SH003": {
+  "subject": "Arizona",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ06_SH005": {
+  "subject": "Arizona",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ06_SH007": {
+  "subject": "Arizona",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ09_SH004": {
+  "subject": "Ford Island",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ]
+ },
+ "SQ09_SH006": {
+  "subject": "Nevada",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   1536.0,
+   588.0
+  ]
+ },
+ "SQ10_SH008": {
+  "subject": "Dry Dock",
+  "anchor": "ward",
+  "v29": [
+   -1200.0,
+   2000.0
+  ],
+  "chart": [
+   690.0,
+   -870.0
+  ]
+ },
+ "SQ08_SH003": {
+  "subject": "Arizona",
+  "anchor": "rescue",
+  "v29": [
+   -1700.0,
+   -1500.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ08_SH004": {
+  "subject": "West Virginia",
+  "anchor": "rescue",
+  "v29": [
+   -1700.0,
+   -1500.0
+  ],
+  "chart": [
+   1242.0,
+   240.0
+  ]
+ },
+ "SQ12_SH001": {
+  "subject": "Arizona",
+  "anchor": "rescue",
+  "v29": [
+   -1700.0,
+   -1500.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ12_SH004": {
+  "subject": "Ford Island",
+  "anchor": "rescue",
+  "v29": [
+   -1700.0,
+   -1500.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ]
+ },
+ "SQ12_SH010": {
+  "subject": "Arizona",
+  "anchor": "rescue",
+  "v29": [
+   -1700.0,
+   -1500.0
+  ],
+  "chart": [
+   1365.0,
+   435.0
+  ]
+ },
+ "SQ08_SH008": {
+  "subject": "Nevada",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   1536.0,
+   588.0
+  ]
+ },
+ "SQ09_SH007": {
+  "subject": "Nevada",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   1536.0,
+   588.0
+  ]
+ },
+ "SQ10_SH001": {
+  "subject": "Nevada",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   1536.0,
+   588.0
+  ]
+ },
+ "SQ10_SH003": {
+  "subject": "Navy Yard piers",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   1170.0,
+   -630.0
+  ]
+ },
+ "SQ10_SH004": {
+  "subject": "Dry Dock",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   690.0,
+   -870.0
+  ]
+ },
+ "SQ10_SH006": {
+  "subject": "Nevada",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   1536.0,
+   588.0
+  ]
+ },
+ "SQ10_SH007": {
+  "subject": "Dry Dock",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   690.0,
+   -870.0
+  ]
+ },
+ "SQ10_SH009": {
+  "subject": "Dry Dock",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   690.0,
+   -870.0
+  ]
+ },
+ "SQ10_SH010": {
+  "subject": "Navy Yard piers",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   1170.0,
+   -630.0
+  ]
+ },
+ "SQ12_SH005": {
+  "subject": "Dry Dock",
+  "anchor": "Nevada dock",
+  "v29": [
+   2000.0,
+   -2150.0
+  ],
+  "chart": [
+   690.0,
+   -870.0
+  ]
+ },
+ "SQ12_SH008": {
+  "subject": "Ford Island",
+  "anchor": "carrier",
+  "v29": [
+   -2350.0,
+   2450.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ]
+ }
+}
