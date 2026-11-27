@@ -10,7 +10,7 @@ holds the sound of what the shot shows, from the built cast (.act) and camera (.
               pearl-harbor/assets/pearl_harbor/sound/sfx, see the README there);
   guns        every tracer is a round: aircraft guns (a tracer that starts at an aircraft) play the
               DoD .30 cal shot, ground AA plays it heavier and lower;
-  distance    in the attack segments, real distant explosions and far gunfire under everything.
+  distance    in the attack segments, Day of Defeat's explosion recordings, low-passed for distance, and far gunfire under everything.
 
 Explosions, splashes and dirt hits already play in the engine, positioned, from the film's fx
 (dod_film_actor.cpp DodFilm_FireFx), so the bed does not repeat them. Nothing is synthesized: all
@@ -31,13 +31,14 @@ import numpy as np
 
 SR = 32000
 PH = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/assets/pearl_harbor/sound'
-HOVL = Path.home() / 'My project/Assets/Hovl Studio/SFX Battle sounds'
 SOURCES = {
     'engine': PH / 'sfx/freesound_community-prop-plane-14513.mp3',
     'flyover': PH / 'sfx/flutie8211-ff-single-prop-plane-flyover-3-641804.mp3',
     'distant_plane': PH / 'sfx/freesound_community-plane-flying-overhead-distant-70831.mp3',
-    'dist_expl': [HOVL / f'Huge_explosion_in_distance_{i}.wav' for i in range(1, 5)],
 }
+# distant explosions: Day of Defeat's own explosion recordings (sound/weapons/explode3-5.wav on the
+# disc), low-passed and quiet for distance. Tim turned down the Hovl library for this film.
+DOD_EXPLOSIONS = ['sound/weapons/explode3.wav', 'sound/weapons/explode4.wav', 'sound/weapons/explode5.wav']
 SOUND_OF_SOUND = 1873.0      # 343 m/s in GoldSrc units
 
 
@@ -183,8 +184,12 @@ def shot_audio(act_text, cam_text, dur, segment, rng, src):
 
 
 def build(cine: Path, cfg_text: str, beds: dict, out_dir: Path, mg_wav: Path, timeline_rows) -> dict:
-    """beds: {wav name in media/: frames}. Returns {name: path} of the new beds."""
-    src = {k: (_load(v) if not isinstance(v, list) else [_load(p) for p in v]) for k, v in SOURCES.items()}
+    """beds: {wav name in media/: frames}. Returns {name: path} of the new beds. mg_wav sits in the
+    disc's dod/sound/weapons; the DoD explosions are taken from the same tree."""
+    src = {k: _load(v) for k, v in SOURCES.items()}
+    dod = Path(mg_wav).parents[2]
+    src['dist_expl'] = [_lowpass(_load(dod / e), 700.0) for e in DOD_EXPLOSIONS]
+    src['dist_expl'] = [x / max(1e-6, np.abs(x).max()) for x in src['dist_expl']]
     mg = _load(mg_wav)
     src['mg'] = mg / max(1e-6, np.abs(mg).max())
     src['mg_far'] = _lowpass(src['mg'], 1200.0)
