@@ -43,6 +43,46 @@ def patch_cfg(text: str, chain: str) -> str:
         out = [('cine_onend ' + START if l.strip() == 'cine_onend SQ01_SH001' else (START if l.strip() == 'SQ01_SH001' else l)) for l in out]
     return '\n'.join(out) + '\n'
 
+def shrink_spr(data: bytes, factor: int = 2) -> bytes:
+    """Halve the resolution of an indexed GoldSrc SPR (single, group and 8-way angled
+    frames). Transparent index 255 (alpha-test format) wins only if most of the block is clear."""
+    hdr = bytearray(data[:40]); pc = struct.unpack_from('<h', data, 40)[0]
+    pos = 42 + pc * 3; out = bytearray(data[:pos])
+    mw, mh = struct.unpack_from('<ii', hdr, 20)
+    struct.pack_into('<ii', out, 20, max(1, mw // factor), max(1, mh // factor))
+    rad = struct.unpack_from('<i', hdr, 16)[0]; struct.pack_into('<i', out, 16, max(1, rad // factor))
+    nframes = struct.unpack_from('<i', hdr, 28)[0]
+    def frame(p):
+        ox, oy, w, h = struct.unpack_from('<iiii', data, p); px = data[p + 16:p + 16 + w * h]
+        nw, nh = max(1, w // factor), max(1, h // factor); res = bytearray(nw * nh)
+        for y in range(nh):
+            for x in range(nw):
+                blk = [px[(y * factor + j) * w + x * factor + i] for j in range(factor) for i in range(factor)
+                       if y * factor + j < h and x * factor + i < w]
+                op = [v for v in blk if v != 255]
+                res[y * nw + x] = max(set(op), key=op.count) if len(op) * 2 >= len(blk) else 255
+        return struct.pack('<iiii', ox // factor, oy // factor, nw, nh) + bytes(res), p + 16 + w * h
+    for _ in range(nframes):
+        ft = struct.unpack_from('<i', data, pos)[0]; out += data[pos:pos + 4]; pos += 4
+        if ft == 0:
+            fr, pos = frame(pos); out += fr
+        elif ft == 2 and struct.unpack_from('<i', data, pos)[0] < 0:
+            # FRAME_ANGLED written without a group header (crowd sheets): eight frames follow.
+            # Mod_SwapSprite wants the count and intervals, so write the canonical layout.
+            out += struct.pack('<i8f', 8, *([0.1] * 8))
+            for _ in range(8):
+                fr, pos = frame(pos); out += fr
+        else:
+            n = struct.unpack_from('<i', data, pos)[0]; out += data[pos:pos + 4 + 4 * n]; pos += 4 + 4 * n
+            for _ in range(n):
+                fr, pos = frame(pos); out += fr
+    return bytes(out)
+
+AIRCRAFT_SPRITE_SHRINK = 2       # 128 px -> 64 px views (132 KB -> 33 KB each)
+AIRCRAFT_SCALE_BOOST = 2.2
+HUD_SPRITE_SHRINK = 8           # film disc only: 256x256 HUD sheet -> 32x32
+CROWD_SPRITE_SHRINK = 2         # 32x48 -> 16x24 frames (195 KB -> ~50 KB each)       # on top of the shrink compensation, so passes read at distance
+
 def stage_baked_aircraft(bsp: Path, assignments: dict) -> int:
     """Point the placeholder aircraft cards of chosen shots at the already-baked Meshy sprites
     (sprites/ph_aircraft_<kate|val|zero>_8dir.spr). Same method as stage_mesh_aircraft_entities.py:
@@ -56,8 +96,18 @@ def stage_baked_aircraft(bsp: Path, assignments: dict) -> int:
         b = m.group(0); sm = re.search(r'"shot"\s+"([^"]+)"', b)
         if 'sprites/ph_aircraft_imposter' not in b or not sm or sm.group(1) not in assignments: return b
         n += 1
+        sc = re.search(r'"scale"\s+"([0-9.]+)"', b)
+        if sc:
+            b = b.replace(sc.group(0), f'"scale" "{float(sc.group(1)) * AIRCRAFT_SPRITE_SHRINK * AIRCRAFT_SCALE_BOOST:.2f}"')
         return re.sub(r'"model"\s+"sprites/ph_aircraft_imposter(?:_light)?\.spr"',
                       f'"model" "sprites/ph_aircraft_{assignments[sm.group(1)]}_8dir.spr"', b)
+    def crowd_scale(m):
+        b = m.group(0)
+        if '_crowd_8dir.spr' not in b: return b
+        sc = re.search(r'"scale"\s+"([0-9.]+)"', b)
+        if sc: return b.replace(sc.group(0), f'"scale" "{float(sc.group(1)) * CROWD_SPRITE_SHRINK:.2f}"')
+        return b.rstrip('}').rstrip() + f' "scale" "{CROWD_SPRITE_SHRINK:.2f}" }}'
+    ents = re.sub(r'\{[^{}]*\}', crowd_scale, ents, flags=re.S)
     counters = {}
     def name_air(m):
         b = m.group(0); sm = re.search(r'"shot"\s+"([^"]+)"', b)
@@ -126,6 +176,20 @@ def main():
             return 'zero'
         a.baked_aircraft += [f'{sid}:{variant(sid)}' for sid in json.load(open(HERE / 'data/pearl_harbor/aircraft_cards_v29.json'))]
     if a.baked_aircraft:
+        for v in ('kate', 'val', 'zero'):
+            sp = dod / f'sprites/ph_aircraft_{v}_8dir.spr'
+            sp.write_bytes(shrink_spr(sp.read_bytes(), AIRCRAFT_SPRITE_SHRINK))
+        # crowd sprites (two 195 KB 8-way x 16-frame sheets) are the largest film sprites in MEM1;
+        # halve them and double the crowd card scale so they keep their size on screen
+        for v in ('us', 'axis'):
+            sp = dod / f'sprites/ph_soldier_{v}_crowd_8dir.spr'
+            sp.write_bytes(shrink_spr(sp.read_bytes(), CROWD_SPRITE_SHRINK))
+        # the film draws no HUD, but the DoD client still loads its two big HUD sheets into MEM1 just
+        # before the first shot; ship them at 1/8 size so that heap goes to the explosion sprites
+        for h in ('hud_layout', 'dodcross'):
+            sp = dod / f'sprites/{h}.spr'
+            sp.write_bytes(shrink_spr(sp.read_bytes(), HUD_SPRITE_SHRINK))
+        print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
         n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
         print('baked aircraft cards staged:', n)
     global START; START = a.start

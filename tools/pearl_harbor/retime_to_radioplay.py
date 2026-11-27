@@ -40,7 +40,7 @@ PUSH_PULL_STRETCH = 2.0
 # runs), so the chain opens on a short hold on the first shot's first frame; segment 3 audio and
 # picture then start together when SQ01_SH001 begins, after the player has spawned.
 PRIMER_S = 3.0
-AIR_PASS_DISTANCE = 1100.0   # units in front of the camera where the formation crosses
+AIR_PASS_DISTANCE = 1000.0   # units in front of the camera where the formation crosses
 AIR_PASS_LENGTH = 3200.0     # length of the pass across frame over the shot
 AUDIO_RATE = 32000                      # segment beds: 32 kHz mono 16-bit PCM
 SILENCE = 'media/ph_e2s_silence.wav'    # loop target after a bed ends (1 s of silence)
@@ -53,6 +53,23 @@ CAMERA_FIXES = {
                    'key 12.000 2000.0 -2490.0 240.0 27.00 90.00 0.00 42.0 smooth'],
 }
 
+# SQ09_SH007: three of the four source explosions sit inside the 115-unit grey block (x 2020-2140,
+# y -2140..-2060, see above), so in the 26 Nov C38 capture only their light reached the wall. Move
+# them onto the open deck between the crew and the camera, where the camera's centre ray lands.
+FX_FIXES = {
+    'SQ09_SH007': {(2046.0, -2176.0): (1990.0, -2262.0), (2116.0, -2090.0): (2005.0, -2205.0),
+                   (2000.0, -2150.0): (1935.0, -2240.0), (1912.0, -2168.0): (1900.0, -2195.0)},
+}
+
+def fix_fx(sid, line):
+    p = line.split()
+    if len(p) >= 6 and p[0] == 'fx' and sid in FX_FIXES:
+        to = FX_FIXES[sid].get((float(p[3]), float(p[4])))
+        if to:
+            p[3], p[4] = f'{to[0]:.1f}', f'{to[1]:.1f}'
+            return ' '.join(p)
+    return line
+
 def read_shots(cine: Path):
     order = []
     for line in (HERE / 'film/film-ph_full_attack.cfg').read_text().splitlines():
@@ -63,7 +80,7 @@ def read_shots(cine: Path):
         cam = (cine / f'{sid}.cam').read_text().splitlines()
         keys = [l for l in cam if l.startswith('key ')]
         dur = float(keys[-1].split()[1])
-        shots[sid] = dict(id=sid, seq=sid[:4], dur=dur, cam=cam, act=(cine / f'{sid}.act').read_text().splitlines())
+        shots[sid] = dict(id=sid, seq=sid[:4], dur=dur, cam=cam, act=[fix_fx(sid, l) for l in (cine / f'{sid}.act').read_text().splitlines()])
     return order, shots
 
 def speech_starts(cue_sheet: Path):
@@ -154,7 +171,7 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
         rt = (math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)))
         D, L = AIR_PASS_DISTANCE, AIR_PASS_LENGTH
         cx, cy = x + fw[0] * D, y + fw[1] * D
-        cz = z - D * math.tan(math.radians(pit)) + D * 0.18          # a little above frame centre
+        cz = z - D * math.tan(math.radians(pit)) + D * 0.26          # upper third of frame, clear of the horizon
         sign = 1 if (sum(map(ord, r['shot'])) % 2) else -1             # alternate direction
         pts = [cd['origin'] for cd in cards[r['shot']]]
         gx, gy, gz = (sum(p[k] for p in pts) / len(pts) for k in range(3))

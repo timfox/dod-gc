@@ -1,0 +1,208 @@
+--- a/engine/client/cl_frame.c
++++ b/engine/client/cl_frame.c
+@@ -1848,6 +1848,61 @@
+ 	CL_AddEntityEffects( lp );
+ }
+ 
++/* Pearl Harbor film cards seen by the lean emit: a shot's cards are freed a
++ * second after it ends, so later shots find their heap and effect block. */
++#define FILM_CARDS 16
++static model_t *film_spr[FILM_CARDS];
++static int film_spr_seen[FILM_CARDS];
++static __attribute__((noinline, optimize( "Os" ))) void CL_GCFilmCardSeen( model_t *spr )
++{
++	int k, fk = -1;
++
++	for( k = 0; k < FILM_CARDS; k++ )
++	{
++		if( film_spr[k] == spr )
++			break;
++		if( !film_spr[k] && fk < 0 )
++			fk = k;
++	}
++	if( k == FILM_CARDS )
++	{
++		if( fk < 0 )
++			return;
++		film_spr[k = fk] = spr;
++	}
++	film_spr_seen[k] = host.framecount;
++}
++extern size_t GC_MemHeapFreeBytes( void );
++static __attribute__((noinline, optimize( "Os" ))) qboolean CL_GCFilmCardLoadOk( const char *name )
++{
++	int k;
++
++	if( GC_MemHeapFreeBytes() >= 24 * 1024 )
++		return true;
++	for( k = 0; k < FILM_CARDS; k++ )
++		if( film_spr[k] && !Q_stricmp( film_spr[k]->name, name ))
++			return true;
++	return false;
++}
++static __attribute__((noinline, optimize( "Os" ))) void CL_GCFilmCardsFree( void )
++{
++	int k, j;
++
++	if( Cvar_VariableValue( "cine_clock" ) < 0.0f )
++		return;
++	for( k = 0; k < FILM_CARDS; k++ )
++	{
++		if( !film_spr[k] || host.framecount - film_spr_seen[k] < 3 )
++			continue;
++		for( j = 0; j < MAX_MODELS && cl.models[j] != film_spr[k]; j++ );
++		if( j == MAX_MODELS )
++		{
++			Con_Reportf( "PH film card freed %s\n", film_spr[k]->name );
++			Mod_FreeModel( film_spr[k] );
++		}
++		film_spr[k] = NULL;
++	}
++}
+ void CL_GameCubeLeanEmitBrushEntities( void )
+ {
+ 	static int log_n;
+@@ -2386,7 +2441,7 @@
+ 		 * sprite edicts near the render view, using the client's own sprite
+ 		 * (the server copy is a stub). */
+ 		{
+-			static cl_entity_t lean_sprite_ents[24];
++			static cl_entity_t lean_sprite_ents[13];
+ 			static int sprite_logs;
+ 			const int sprite_budget = (int)( sizeof( lean_sprite_ents ) / sizeof( lean_sprite_ents[0] ));
+ 			int sprite_slots = 0;
+@@ -2410,9 +2465,23 @@
+ 				if( DotProduct( d, d ) > 12000.0f * 12000.0f )
+ 					continue;
+ 				svmod = SV_ModelHandle( ed->v.modelindex );
+-				spr = CL_LoadClientSprite( svmod && svmod->name[0] ? svmod->name : sv.model_precache[ed->v.modelindex] );
++				{
++					/* 8-view film cards (aircraft, crowds) keep their frames in the
++					 * effect block: MEM1 heap is gone by mid-film. */
++					extern qboolean gc_sprite_effect_load;
++					const char *sn = svmod && svmod->name[0] ? svmod->name : sv.model_precache[ed->v.modelindex];
++
++					/* A new card on an empty heap hung the film (crowd sheets
++					 * mid-film): wait until the last shot's cards are freed. */
++					if( !CL_GCFilmCardLoadOk( sn ))
++						continue;
++					gc_sprite_effect_load = Q_stristr( sn, "_8dir" ) != NULL;
++					spr = CL_LoadClientSprite( sn );
++					gc_sprite_effect_load = false;
++				}
+ 				if( !spr || spr->type != mod_sprite )
+ 					continue;
++				CL_GCFilmCardSeen( spr );
+ 				ent = &lean_sprite_ents[sprite_slots];
+ 				memset( ent, 0, sizeof( *ent ));
+ 				ent->index = e;
+@@ -2444,6 +2513,7 @@
+ 				}
+ 			}
+ 		}
++		CL_GCFilmCardsFree();
+ 		/* Other players and bots. The scan above starts after the client slots
+ 		 * and skips player.mdl, so on this route nobody else was ever drawn.
+ 		 * Emit them as players (ent->player) so the renderer swaps in the team
+--- a/engine/client/cl_tent.c
++++ b/engine/client/cl_tent.c
+@@ -45,7 +45,8 @@
+ 
+ 	/* Leave room for HUD sheets that load mid-match (the 128x128
+ 	 * crosshair needs 32 KiB). */
+-	if( GC_MemHeapFreeBytes() < 80 * 1024 )
++	/* The film has no mid-match HUD sheets; its frames go to the effect block. */
++	if( GC_MemHeapFreeBytes() < ( Cvar_VariableValue( "cine_clock" ) >= 0.0f ? 12 : 80 ) * 1024 )
+ 		return NULL;
+ 	gc_sprite_effect_load = true;
+ 	mod = CL_LoadClientSprite( name );
+@@ -89,6 +90,31 @@
+ 			modelindex, name, FS_FileExists( name, false ), Q_memprint( GC_MemHeapFreeBytes( )));
+ 	return mod;
+ }
++/* Pearl Harbor film: load the film's effect sprites once, right after the map is
++ * up and before shot casts fill MEM1. Loaded lazily on the first TE they failed
++ * mid-film ("temp entity model 13 sprites/explode1.spr not loadable, heap 20 KB"). */
++void CL_GCWarmFilmEffectSprites( void )
++{
++	static const void *warmed_world;
++	int i, n = 0;
++
++	if( !SV_Active( ) || warmed_world == (const void *)cl.worldmodel )
++		return;
++	warmed_world = cl.worldmodel;
++	for( i = 1; i < MAX_MODELS; i++ )
++	{
++		const char *name = sv.model_precache[i];
++
++		if( !name[0] || !Q_stristr( name, ".spr" ))
++			continue;
++		if( !Q_stristr( name, "explode1" ) && !Q_stristr( name, "ph_smoke_column" )
++			&& !Q_stristr( name, "ph_water_splash" ) && !Q_stristr( name, "ph_attack_" ))
++			continue;
++		if( CL_GCTentModelHandle( i ))
++			n++;
++	}
++	(void)n;
++}
+ #define CL_ModelHandle CL_GCTentModelHandle
+ 
+ /*
+--- a/engine/platform/gamecube/vid_gamecube.c
++++ b/engine/platform/gamecube/vid_gamecube.c
+@@ -18090,6 +18090,8 @@
+ 		if( ( Sys_CheckParm( "-gcnewgame" ) || Sys_CheckParm( "-gcworldrender" ))
+ 			&& GC_UseGxWorldDraw() )
+ 		{
++			if( Cvar_VariableValue( "cine_clock" ) >= 0.0f )
++			{ void CL_GCWarmFilmEffectSprites( void ); CL_GCWarmFilmEffectSprites(); }
+ 			CL_GameCubeLeanEmitBrushEntities();
+ 			/* Pearl Harbor film: the lean route never ran the temp-entity pass,
+ 			 * so TE_EXPLOSION / smoke / splash cues from the film cast reached the
+--- a/ref/gx/r_gx_world.c
++++ b/ref/gx/r_gx_world.c
+@@ -2392,6 +2392,34 @@
+ 	return r_gx_hot_is_durable && r_gx_hot.base != NULL && r_gx_hot.size > 0;
+ }
+ 
++/* Pearl Harbor film: while a shot plays, 32 KiB of the 96 KiB world
++ * texture window goes back to the heap, which the shot's crowd and aircraft
++ * cards need (heap was 17 KiB mid-film and the crowd sheets could not load). */
++#define GC_FILM_HOT_BYTES ( 64u * 1024u )
++static qboolean r_gc_film_hot_shrunk;
++static __attribute__((noinline, optimize( "Os" ))) void R_GCFilmHotWindowShrink( void )
++{
++	static cvar_t *cine_clock;
++	int i;
++
++	if( r_gc_film_hot_shrunk || !r_gx_durable_hot || r_gx_durable_hot_size <= GC_FILM_HOT_BYTES )
++		return;
++	if( !cine_clock && ( cine_clock = gEngfuncs.pfnGetCvarPointer( "cine_clock" )) == NULL )
++		return;
++	if( cine_clock->value < 0.0f )
++		return;
++	for( i = 0; i < r_gx_hot.count; i++ )
++		r_gx_hot.list[i]->gc_packed_hot = NULL;
++	if( r_gx_hot.base == r_gx_durable_hot )
++		R_GCHotWindow( NULL, 0 );
++	r_gx_bound_texnum = 0;
++	free( r_gx_durable_hot );
++	r_gx_durable_hot = NULL;
++	r_gx_durable_hot_size = 0;
++	r_gc_film_hot_shrunk = true;
++	gEngfuncs.Con_Reportf( "Xash3D GameCube: film shrinks the world texture window to %u Kb\n", GC_FILM_HOT_BYTES / 1024u );
++}
++
+ void R_GCEnsureDurableHotWindow( unsigned prefer_bytes )
+ {
+ 	static qboolean alloc_failed;
+@@ -9671,7 +9699,8 @@
+ 	R_GXTrace( "skybox prefetch" );
+ 	R_GXPrefetchMapSkybox();
+ 	R_GXTrace( "durable hot window" );
+-	R_GCEnsureDurableHotWindow( 96u * 1024u );
++	R_GCFilmHotWindowShrink();
++	R_GCEnsureDurableHotWindow( r_gc_film_hot_shrunk ? GC_FILM_HOT_BYTES : 96u * 1024u );
+ 	R_GXTrace( "hot service" );
+ 	R_GXHotService();
+ 	R_GXTrace( "mirror" );
