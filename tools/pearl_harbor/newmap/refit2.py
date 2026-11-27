@@ -53,7 +53,7 @@ SHIPS = ('Arizona', 'Oklahoma', 'West Virginia', 'California')
 # first (milestone 1); the rest follow.
 PLAN = {
     # Battleship Row (v29 battleship_row zone)
-    'SQ05_SH001': ('Ford Island', 'Ford Island'), 'SQ05_SH002': ('Arizona', 'ship'),
+    'SQ05_SH001': ('Oklahoma', 'Ford Island'), 'SQ05_SH002': ('Arizona', 'ship'),
     'SQ05_SH004': ('Arizona', 'ship'), 'SQ05_SH005': ('West Virginia', 'West Virginia'),
     'SQ05_SH006': ('Oklahoma', 'Oklahoma'), 'SQ05_SH008': ('Ford Island', 'West Virginia'),
     'SQ05_SH009': ('Oklahoma', 'Oklahoma'), 'SQ05_SH010': ('Oklahoma', 'Ford Island'),
@@ -95,6 +95,13 @@ MISSING = {
 }
 Z_FLOOR = 40.0
 ORBIT = {}
+# hand framing (contact sheet 27 Nov): camera distance band and height cap per shot
+SHOT_DIST = {
+    'SQ05_SH001': (650.0, 900.0, 70.0),    # torpedo run: low over the water at Battleship Row
+    'SQ05_SH010': (700.0, 900.0, 60.0),    # rescue: back off the pier pilings
+    'SQ06_SH006': (550.0, 750.0, 60.0),    # reaction from shore: closer on the Arizona
+    'SQ06_SH008': (600.0, 800.0, 55.0),    # Oklahoma capsizes: side-on, low
+}
 AIM, AIM_NEAR, AIM_FAR, SUBJECT_Z, MAX_PITCH = True, 480.0, 1500.0, 15.0, 14.0   # every key looks at the subject
 
 
@@ -179,7 +186,9 @@ def refit_shot(src: Path, dst: Path, shot: str):
                 sx, sy = SUBJECTS[subject]
                 dx, dy = sx - x, sy - y
                 d = math.hypot(dx, dy) or 1.0
-                want = max(AIM_NEAR, min(d, AIM_FAR))
+                near, far, zcap = SHOT_DIST.get(shot, (AIM_NEAR, AIM_FAR, 1e9))
+                want = max(near, min(d, far))
+                z = min(z, zcap)
                 x, y = sx - dx / d * want, sy - dy / d * want
                 z = min(z, SUBJECT_Z + math.tan(math.radians(MAX_PITCH)) * want)   # no steep look-downs
                 z = max(z, Z_FLOOR)

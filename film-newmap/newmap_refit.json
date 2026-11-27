@@ -1,16 +1,16 @@
 {
  "SQ05_SH001": {
-  "subject": "Ford Island",
+  "subject": "Oklahoma",
   "anchor": "Ford Island",
   "v29": [
    0.0,
    -120.0
   ],
   "chart": [
-   570.0,
-   300.0
+   1050.0,
+   90.0
   ],
-  "orbit": -75
+  "orbit": 15
  },
  "SQ05_SH002": {
   "subject": "Arizona",
