@@ -1,11 +1,5 @@
 act 1
 // Exported from Maya; timestamps match the paired .cam shot.
-actor crew_01 allies none 3
-key 0.000 609.5 -582.2 20.0 39.9 stand
-key 20.000 606.5 -571.8 20.0 39.9 stand
-actor crew_02 allies none 2
-key 0.000 619.6 -573.7 20.0 39.9 stand
-key 20.000 616.6 -563.3 20.0 39.9 stand
 fx 3.904 explosion 628.6 -534.8 64.3 0.56 2
 fx 7.239 explosion 569.2 -578.6 64.3 0.43 1
 fx 3.500 smoke 566.1 -544.0 73.1 0.51 2
@@ -26,3 +20,13 @@ pkey 20.000 2490.9 215.0 40.0 101.9
 prop PH_AIR_SQ10_SH010_3 linear -x
 pkey 0.000 2635.6 -401.7 40.0 101.9
 pkey 20.000 2478.5 344.4 40.0 101.9
+fx 0.300 smoke 530.0 -500.0 40.0 0.90 2
+fx 2.900 smoke 660.0 -570.0 40.0 1.00 2
+fx 5.500 smoke 610.0 -460.0 40.0 1.10 2
+fx 8.100 smoke 560.0 -610.0 40.0 0.90 2
+fx 10.700 smoke 530.0 -500.0 40.0 1.00 2
+fx 13.300 smoke 660.0 -570.0 40.0 1.10 2
+fx 15.900 smoke 610.0 -460.0 40.0 0.90 2
+fx 18.500 smoke 560.0 -610.0 40.0 1.00 2
+fx 1.800 explosion 630.0 -490.0 40.0 0.55 1
+fx 12.000 explosion 550.0 -560.0 40.0 0.55 1

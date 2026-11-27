@@ -97,12 +97,14 @@ MISSING = {
 Z_FLOOR = 40.0
 GROUND_104 = dict(cam=(700.0, 140.0, 64.0), centre=(1250.0, 380.0, 380.0), gun=(660.0, 100.0), ground=24.0)
 ORBIT = {}
+STRIP_CAST = True       # 27 Nov hybrid plan: the harbour map carries wide shots only, no men
 # hand framing (contact sheet 27 Nov): camera distance band and height cap per shot
 SHOT_DIST = {
     'SQ05_SH001': (650.0, 900.0, 70.0),    # torpedo run: low over the water at Battleship Row
     'SQ05_SH010': (700.0, 900.0, 60.0),    # rescue: back off the pier pilings
     'SQ06_SH006': (550.0, 750.0, 60.0),    # reaction from shore: closer on the Arizona
     'SQ06_SH008': (600.0, 800.0, 55.0),    # Oklahoma capsizes: side-on, low
+    'SQ10_SH010': (700.0, 950.0, 80.0),    # Pennsylvania: too close read as a pale ghost view
 }
 AIM, AIM_NEAR, AIM_FAR, SUBJECT_Z, MAX_PITCH = True, 480.0, 1500.0, 15.0, 14.0   # every key looks at the subject
 
@@ -228,8 +230,13 @@ def refit_shot(src: Path, dst: Path, shot: str):
     sxy = SUBJECTS[subject]
     base_xy = xy
     xy = lambda x, y: orbit(*base_xy(x, y), sxy, rot)
+    in_actor = False
     for l in (src / f'{shot}.act').read_text().splitlines():
         w = l.split()
+        if w[:1] in (['actor'], ['prop'], ['fx']):
+            in_actor = w[0] == 'actor'
+        if STRIP_CAST and (w[:1] == ['actor'] or (in_actor and w[:1] == ['key'])):
+            continue                         # people stay on the old map (they are 20-40x too big here)
         if w and w[0] in ('key', 'pkey'):
             x, y = xy(float(w[2]), float(w[3]))
             z = float(w[4])
@@ -252,6 +259,17 @@ def refit_shot(src: Path, dst: Path, shot: str):
                 w[6] = '%.2f' % (float(w[6]) * max(0.6, SCALE))
             l = ' '.join(w)
         out.append(l)
+    if subject == 'Dry Dock':               # the yard burns around the Pennsylvania (smoke columns, two blasts)
+        dur = max(float(l.split()[1]) for l in cam_lines if l.startswith('key '))
+        px, py = SUBJECTS['Dry Dock']
+        t, k = 0.3, 0
+        while t < dur:
+            ox, oy = ((-70, 40), (60, -30), (10, 80), (-40, -70))[k % 4]
+            out.append('fx %.3f smoke %.1f %.1f 40.0 %.2f 2' % (t, px + ox, py + oy, 0.9 + 0.1 * (k % 3)))
+            t += 2.6; k += 1
+        for tb, (ox, oy) in ((1.8, (30, 50)), (dur * 0.6, (-50, -20))):
+            if tb < dur:
+                out.append('fx %.3f explosion %.1f %.1f 40.0 0.55 1' % (tb, px + ox, py + oy))
     (dst / f'{shot}.act').write_text('\n'.join(out) + '\n')
     return subject, anchor, av
 

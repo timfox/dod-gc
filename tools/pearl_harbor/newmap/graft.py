@@ -13,7 +13,10 @@ import re
 import struct
 from pathlib import Path
 
+import os
 import refit2 as R
+
+NO_CROWD = not os.environ.get('PH_HARBOR_CROWD')   # 27 Nov: people stay on the old map
 
 
 def entities(bsp: Path) -> str:
@@ -28,6 +31,8 @@ def graft(v29_bsp: Path, chart_bsp: Path, refits: dict) -> dict:
     for b in blocks:
         if '"film_imposter"' not in b:
             continue
+        if '_crowd_8dir.spr' in b and NO_CROWD:
+            continue                     # wide shots only on this map: crowd cards are ~20x too big here
         shot = re.search(r'"shot"\s+"([^"]+)"', b)
         shot = shot.group(1) if shot else ''
         if '_crowd_8dir.spr' in b and '"origin"' in b:
@@ -54,3 +59,27 @@ def graft(v29_bsp: Path, chart_bsp: Path, refits: dict) -> dict:
     data.extend(payload)
     chart_bsp.write_bytes(data)
     return dict(grafted=len(keep), crowd_moved=moved, crowd_unplaced=sorted(unplaced))
+
+
+def set_aircraft_scale(bsp: Path, scale: float) -> int:
+    """Every aircraft card on the harbour map at one sprite scale (test switch PH_HARBOR_AIR_SCALE).
+    The cards are 64 px wide; a Zero's 12 m span is about 12 units here, i.e. scale ~0.27."""
+    data = bytearray(bsp.read_bytes())
+    off, size = struct.unpack_from('<ii', data, 4)
+    ents = data[off:off + size].decode('latin-1').rstrip('\0')
+    n = 0
+
+    def rep(m):
+        nonlocal n
+        b = m.group(0)
+        if 'sprites/ph_aircraft_' not in b:
+            return b
+        n += 1
+        return re.sub(r'"scale"\s+"[^"]*"', '"scale" "%.3f"' % scale, b)
+    ents = re.sub(r'\{[^{}]*\}', rep, ents, flags=re.S)
+    payload = ents.encode('latin-1') + b'\0'
+    data.extend(b'\0' * (-len(data) % 4))
+    struct.pack_into('<ii', data, 4, len(data), len(payload))
+    data.extend(payload)
+    bsp.write_bytes(data)
+    return n

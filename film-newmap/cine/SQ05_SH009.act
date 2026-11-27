@@ -1,17 +1,5 @@
 act 1
 // Exported from Maya; timestamps match the paired .cam shot.
-actor crew_01 allies none 3
-key 0.000 1008.7 102.9 20.0 -80.1 stand
-key 6.000 1010.3 102.5 20.0 -80.1 stand
-actor crew_02 allies none 2
-key 0.000 1011.0 89.9 20.0 -80.1 stand
-key 6.000 1012.5 89.5 20.0 -80.1 stand
-actor crew_03 allies none 1
-key 0.000 1013.2 76.9 20.0 -80.1 stand
-key 6.000 1014.8 76.5 20.0 -80.1 stand
-actor crew_04 allies none 0
-key 0.000 1015.5 63.9 20.0 -80.1 stand
-key 6.000 1017.1 63.5 20.0 -80.1 stand
 prop PH_CROWD_SQ05_SH009_P01
 pkey 0.000 1012.2 153.1 61.0 -57.6
 pkey 6.000 1012.2 153.1 61.0 -57.6

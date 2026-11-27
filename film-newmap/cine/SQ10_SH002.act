@@ -1,13 +1,5 @@
 act 1
 // Exported from Maya; timestamps match the paired .cam shot.
-actor crew_01 allies none 3
-key 0.000 1148.2 689.0 20.0 -20.1 stand
-key 17.736 1155.7 696.8 20.0 -20.1 stand
-key 17.740 1155.7 696.8 20.0 -20.1 stand
-actor crew_02 allies none 2
-key 0.000 1160.6 684.5 20.0 -20.1 stand
-key 17.736 1168.1 692.3 20.0 -20.1 stand
-key 17.740 1168.1 692.3 20.0 -20.1 stand
 fx 3.666 explosion 1198.8 696.2 64.3 0.56 2
 fx 6.621 explosion 1131.2 725.7 64.3 0.43 1
 fx 2.769 water 1180.0 718.4 5.5 0.37 2

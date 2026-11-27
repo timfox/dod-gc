@@ -565,6 +565,9 @@ def main():
                 print('air action cards staged:', bsp.name, aa.stage_bsp(bsp, air_planes))
         if a.ship_cards:
             print('ship cards placed:', si.add_cards(dod / 'maps/ph_full_attack.bsp', [tuple(x.split(':')) for x in a.ship_cards]))
+    if a.newmap and os.environ.get('PH_HARBOR_AIR_SCALE'):      # test switch: aircraft card scale on the harbour map
+        print('harbour aircraft scale', os.environ['PH_HARBOR_AIR_SCALE'], graft.set_aircraft_scale(
+            dod / f'maps/{HARBOR_MAP}.bsp', float(os.environ['PH_HARBOR_AIR_SCALE'])))
     global START; START = a.start
     global SPLIT; SPLIT = a.newmap_split
     if crowd_fallen:
