@@ -378,7 +378,10 @@ def main():
         o = a.newmap / 'out'
         v29_bsp = a.work / 'v29_ph_full_attack.bsp'
         shutil.copy2(dod / 'maps/ph_full_attack.bsp', v29_bsp)
-        mapname = HARBOR_MAP if a.newmap_split else 'ph_full_attack'
+        mapname = HARBOR_MAP            # the fleet renderer draws only on this map name (engine NM3+)
+        if not a.newmap_split:          # the whole film on the harbour map: boot straight into it
+            gc = (dod / 'gamecube.cfg').read_text()
+            (dod / 'gamecube.cfg').write_text(gc.replace('listenserver ph_full_attack\n', f'listenserver {HARBOR_MAP}\n'))
         shutil.copy2(o / 'all-imposter-perspective/map/ph_full_attack.bsp', dod / f'maps/{mapname}.bsp')
         sys.path.insert(0, str(HERE / 'tools/pearl_harbor/newmap'))
         import graft
@@ -552,10 +555,10 @@ def main():
             print('ship proxies hidden per shot:', {k: len(v) for k, v in hide.items()})
         if a.aircraft_views:
             print('aircraft impostor views appended:', append_aircraft_views(dod / 'media/wt_ph_full_attack.gct'))
-            if a.newmap_split:
+            if a.newmap:
                 print('  harbour map:', append_aircraft_views(dod / f'media/wt_{HARBOR_MAP}.gct'))
         print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
-        for bsp in [dod / 'maps/ph_full_attack.bsp'] + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap_split else []):
+        for bsp in ([dod / 'maps/ph_full_attack.bsp'] if (a.newmap_split or not a.newmap) else []) + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap else []):
             n = stage_baked_aircraft(bsp, dict(x.split(':') for x in a.baked_aircraft))
             print('baked aircraft cards staged:', bsp.name, n)
             if air_planes:
@@ -565,7 +568,7 @@ def main():
     global START; START = a.start
     global SPLIT; SPLIT = a.newmap_split
     if crowd_fallen:
-        for bsp in [dod / 'maps/ph_full_attack.bsp'] + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap_split else []):
+        for bsp in ([dod / 'maps/ph_full_attack.bsp'] if (a.newmap_split or not a.newmap) else []) + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap else []):
             print('crowd sprites set fallen:', bsp.name, cb.set_crowd_fallen(bsp, crowd_fallen))
     if a.start and not a.start_silent:  # make the named shot start its segment audio too, then kick it off
         seg_audio = None
@@ -597,6 +600,8 @@ def main():
                 data = jp_core                                      # the Japanese soldier's core
             if jp_skins and info.filename == 'gc_studio/axis-inft.mdl':
                 data = jp_skins
+            if a.newmap and not a.newmap_split and info.filename.lower() == 'gamecube.cfg':
+                data = data.replace(b'listenserver ph_full_attack\n', f'listenserver {HARBOR_MAP}\n'.encode())
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():
