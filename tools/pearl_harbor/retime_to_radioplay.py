@@ -40,6 +40,9 @@ PUSH_PULL_STRETCH = 2.0
 # runs), so the chain opens on a short hold on the first shot's first frame; segment 3 audio and
 # picture then start together when SQ01_SH001 begins, after the player has spawned.
 PRIMER_S = 3.0
+AUDIO_RATE = 32000                      # segment beds: 32 kHz mono 16-bit PCM
+SILENCE = 'media/ph_e2s_silence.wav'    # loop target after a bed ends (1 s of silence)
+SEG_START = {seg: a for seg, a, b, *_ in SEGMENTS}
 CAMERA_FIXES = {
     # SQ09_SH007: v29 capture showed the camera behind a ship wall. Lift it and look down
     # over the hull at the same deck crew and explosions (target ~1990,-2190,90).
@@ -141,12 +144,21 @@ def write(rows, shots, out: Path, mix_wav: Path, audio: bool):
              'cine_fps 0', 'cine_hud 0', 'cine_viewmodel 0', 'cine_stamp 0', 'cine_capture 0', 'dod_bots 0']
     for i, r in enumerate(rows):
         nxt = rows[i + 1]['shot'] if i + 1 < len(rows) else r['shot']  # hold last aftermath frame; do not drop to spawn
-        music = f"mp3 playfile media/ph_e2s{r['segment']}.wav; " if r['first_in_segment'] else ''
-        lines.append(f'alias {r["shot"]} "{music}film_cast {r["shot"]}; cine_onend {nxt}; cine_play {r["shot"]}"')
+        # Resync the segment's audio at every cut. Synchronous loads at shot starts (film_cast, disc
+        # reads) stall the main loop longer than the 8192-sample raw stream buffer, and the stream
+        # does not advance during a stall while the cine clock does (26 Nov calibration disc: 1 kHz
+        # tone exact, 10 s beeps slipping 0.1-3 s at cuts). Seeking the WAV to the cut's own offset
+        # (music <file> <loop> <bytepos>, bytes after the header) bounds the error to one shot.
+        off = int(round((r['mix_start'] - SEG_START[r['segment']]) * AUDIO_RATE)) * 2
+        bed = f"media/ph_e2s{r['segment']}.wav"
+        music = f"music {bed} {SILENCE}; " if off <= 0 else f"music {bed} {SILENCE} {off}; "
+        lines.append(f'alias {r["shot"]} "film_cast {r["shot"]}; {music}cine_onend {nxt}; cine_play {r["shot"]}"')
     lines.append(f'alias PH_START "film_cast {first}; cine_onend {first}; cine_play PH_PRIMER"')
     (out / 'film-ph_long.cfg').write_text('\n'.join(lines) + '\n')
     if audio:
         ad = out / 'audio'; ad.mkdir(exist_ok=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'anullsrc=r={AUDIO_RATE}:cl=mono', '-t', '1',
+                        '-c:a', 'pcm_s16le', str(ad / 'ph_e2s_silence.wav')], check=True)
         for seg, a, b, *_ in SEGMENTS:
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(a), '-t', str(b - a), '-i', str(mix_wav),
                             '-ac', '1', '-ar', '32000', '-c:a', 'pcm_s16le', '-af', 'afade=t=out:st=%f:d=0.4' % (b - a - 0.4),
