@@ -91,6 +91,7 @@ MISSING = {
     'SQ07_SH103': 'Wheeler Field (ground spectator)',
 }
 Z_FLOOR = 40.0
+AIM, AIM_NEAR, AIM_FAR, SUBJECT_Z, MAX_PITCH = True, 480.0, 1500.0, 15.0, 14.0   # every key looks at the subject
 
 
 def aim_point(cam_key):
@@ -145,8 +146,20 @@ def refit_shot(src: Path, dst: Path, shot: str):
         w = l.split()
         if w and w[0] == 'key':
             x, y = xy(float(w[2]), float(w[3]))
-            w[2], w[3], w[4] = '%.1f' % x, '%.1f' % y, '%.1f' % cam_z(float(w[4]))
-            w[6] = '%.2f' % (float(w[6]) + ROW_DEG)
+            z = cam_z(float(w[4]))
+            if AIM:                         # look at the subject, from 260-1400 units away
+                sx, sy = SUBJECTS[subject]
+                dx, dy = sx - x, sy - y
+                d = math.hypot(dx, dy) or 1.0
+                want = max(AIM_NEAR, min(d, AIM_FAR))
+                x, y = sx - dx / d * want, sy - dy / d * want
+                z = min(z, SUBJECT_Z + math.tan(math.radians(MAX_PITCH)) * want)   # no steep look-downs
+                z = max(z, Z_FLOOR)
+                w[5] = '%.2f' % math.degrees(math.atan2(z - SUBJECT_Z, want))
+                w[6] = '%.2f' % math.degrees(math.atan2(dy, dx))
+            else:
+                w[6] = '%.2f' % (float(w[6]) + ROW_DEG)
+            w[2], w[3], w[4] = '%.1f' % x, '%.1f' % y, '%.1f' % z
             l = ' '.join(w)
         out.append(l)
     (dst / f'{shot}.cam').write_text('\n'.join(out) + '\n')
