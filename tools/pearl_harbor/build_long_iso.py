@@ -78,10 +78,10 @@ VIEW_SETS = {'ze': 'Mitsubishi_A6M2_Zero', 'va': 'Aichi_D3A1_Val', 'ka': 'Nakaji
 # back to the 8-view card
 VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [97 + a for a in range(16)]
 
-# P-40B for the dogfight shots (air_action.py), added only when a shot flies one: 0 and -35 degree
+# P-40B for the dogfight shots (air_action.py), added only when a shot flies one: 0 and 20 degree
 # headings (32 views, 256 KB of ARAM); from 20 degrees up the card frame stands in
 EXTRA_VIEW_SETS = {}
-P40_VIEWS = ('Curtiss_P_40B_Warhawk', [a * 2 for a in range(16)] + [97 + a for a in range(16)])
+P40_VIEWS = ('Curtiss_P_40B_Warhawk', [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)])   # 0 and 20 deg: chase cameras sit level or above
 
 def append_aircraft_views(gct: Path) -> int:
     """Step D: append the baked aircraft impostor views to the map's world texture pack as 128x128
@@ -273,6 +273,14 @@ def main():
         for s_ in air_shots:
             air_planes[s_], nfx = aa.apply(cine / f'{s_}.act', cine / f'{s_}.cam', s_)
             print('air action', s_, len(air_planes[s_]), 'aircraft,', nfx, 'fx')
+        for actp in sorted(cine.glob('SQ*.act')):       # generated shots (air_spectator.py) carry their cards
+            cards = re.findall(r'^// aircard (\d+) (\w+)', actp.read_text(), flags=re.M)
+            if cards and actp.stem not in air_planes:
+                air_planes[actp.stem] = [(int(i), k) for i, k in cards]
+                print('spectator shot', actp.stem, len(cards), 'cards')
+        if any(k == 'puff' for v in air_planes.values() for _, k in v):
+            import air_dogfight
+            (dod / 'sprites/ph_trail_puff.spr').write_bytes(air_dogfight.puff_sprite())
         if any(k == 'p40' for v in air_planes.values() for _, k in v):
             EXTRA_VIEW_SETS['p4'] = P40_VIEWS
             (dod / 'sprites/ph_aircraft_p40_8dir.spr').write_bytes(aa.p40_sprite(ZOO / P40_VIEWS[0] / 'frames' / '04.png'))

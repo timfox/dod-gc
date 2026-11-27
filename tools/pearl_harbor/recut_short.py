@@ -30,6 +30,9 @@ CUT = set('''SQ01_SH002 SQ01_SH007 SQ03_SH001 SQ03_SH002 SQ03_SH004 SQ03_SH005 S
 SQ02_SH003 SQ02_SH006 SQ04_SH002 SQ05_SH007 SQ06_SH009 SQ06_SH010 SQ07_SH006 SQ08_SH002 SQ08_SH005
 SQ08_SH006 SQ08_SH009 SQ08_SH010 SQ09_SH001 SQ09_SH003 SQ10_SH005 SQ11_SH003 SQ11_SH008 SQ11_SH009
 SQ12_SH002 SQ12_SH007 SQ12_SH009'''.split())
+# (after shot, new shot, kind, length s): Tim, 27 Nov, "spectating a dog fighting game"
+SPECTATOR = [('SQ07_SH001', 'SQ07_SH101', 'strafe', 12.0), ('SQ07_SH008', 'SQ07_SH102', 'dogfight', 30.0)]
+SPEC_CENTRE = (2700.0, 690.0, 650.0)    # over Wheeler in the v29 map (its airfield zone)
 QUIET_MAX = 6.0              # kept quiet shots (an image that holds by itself): 6 s or less
 ACTION_X = 3.0             # action shots: up to this x their source length (capped at the 41-min length)
 MOVING_X = 2.0             # moving-camera shots
@@ -159,6 +162,25 @@ def main():
         if not link.exists():
             os.symlink(os.path.relpath(a.src / name, a.out), link)
     kept = [r for r in rows if r['shot'] not in CUT]
+    spec_alias = {}
+    # spectator dogfight shots (air_spectator.py), generated into the short cut's cine, after the shot
+    # they follow; they take that shot's segment and bed
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).parent))
+    import air_spectator as spec
+    for after, new, kind, length in SPECTATOR:
+        i = next(k for k, r in enumerate(kept) if r['shot'] == after)
+        row = dict(kept[i], shot=new, duration='%.3f' % length, source_duration='%.3f' % length,
+                   note='spectator ' + kind)
+        if kind == 'dogfight':
+            seed = spec.pick_seed(SPEC_CENTRE, length)
+            info = spec.write_shot(a.out / 'cine', new, SPEC_CENTRE, length, seed, 'chase')
+        else:
+            info = spec.write_strafe_shot(a.out / 'cine', new, (1700.0, 150.0, 600.0), (2350.0, 500.0), length)
+        print('spectator', new, kind, info)
+        new_len[new] = length
+        kept.insert(i + 1, row)
+        spec_alias[new] = after
     # timeline and shot chain, offsets re-packed per segment bed
     seg_pos, trims, tl = {}, {}, []
     alias_re = re.compile(r'alias (SQ\d+_SH\d+) "film_cast \1; music (media/ph_e2s\d\.wav) (media/ph_e2s_silence\.wav)')
@@ -168,8 +190,9 @@ def main():
                   '// tools/pearl_harbor/recut_short.py from film-long. Each shot seeks its own bed offset.']
     for i, r in enumerate(kept):
         s, L = r['shot'], new_len[r['shot']]
-        trims[s] = trim_shot(a.src / 'cine', a.out / 'cine', s, float(r['duration']), L)
-        bed, sil = src_alias[s]
+        trims[s] = 0.0 if r.get('note', '').startswith('spectator') else \
+            trim_shot(a.src / 'cine', a.out / 'cine', s, float(r['duration']), L)
+        bed, sil = src_alias[spec_alias.get(s, s)]
         pos = seg_pos.get(bed, 0.0)
         seg_pos[bed] = pos + L
         nxt = kept[i + 1]['shot'] if i + 1 < len(kept) else s
@@ -184,7 +207,7 @@ def main():
         w.writerows(tl)
     # report
     segs = {}
-    for r in rows:
+    for r in rows + [k for k in kept if k.get('note', '').startswith('spectator')]:
         k = segs.setdefault(r['segment'], [0.0, 0.0, 0, 0])
         k[0] += float(r['duration'])
         if r['shot'] in CUT:

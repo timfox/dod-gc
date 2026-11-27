@@ -30,10 +30,10 @@ from pathlib import Path
 FX_BUDGET = 440           # fx lines per cast, all kinds (engine cap 512)
 FLAK_MIN_Z = 640.0       # ground is at or under ~90 here; 512-unit snap distance plus margin
 GROUND_Z = 80.0          # tracer ends and gun positions (dirt / water puffs snap to the real ground)
-# smoke-trail puffs reuse the film's own smoke column sprite: it is already a precached model, so a
-# trail costs no new model or MEM1 at map start (a new 2 KB puff sprite left C63b at 5.6 KB, 27 Nov)
-PUFF_MODEL = 'sprites/ph_smoke_column_v2.spr'
-PUFF_SCALE = 0.7
+# smoke-trail puffs: a 32 px grey puff (air_dogfight.puff_sprite, 1.8 KB). Reusing the 16-frame
+# smoke column instead loaded all its frames as a card and ran its last groups out of MEM1 (27 Nov).
+PUFF_MODEL = 'sprites/ph_trail_puff.spr'
+PUFF_SCALE = 2.2
 SPRITE = {'kate': 'kate', 'val': 'val', 'zero': 'zero', 'p40': 'p40'}
 
 # Pilot plans. Historically: Kates level-bombed in vees from about 3,000 m; Vals rolled in one
@@ -364,9 +364,13 @@ def stage_bsp(bsp: Path, shot_planes: dict) -> int:
             m = re.search(r'"targetname"\s+"PH_AIR_%s_(\d+)"' % shot, b)
             if m:
                 have[int(m.group(1))] = b
-        if not have:
-            continue
-        proto = have[min(have)]
+        if not have:            # a new shot (spectator): clone any aircraft card, give it this shot
+            any_air = next((b for b in blocks if '"targetname" "PH_AIR_' in b and 'ph_aircraft_' in b), None)
+            if not any_air:
+                continue
+            proto = re.sub(r'"shot"\s+"[^"]*"', f'"shot" "{shot}"', any_air)
+        else:
+            proto = have[min(have)]
         for i, kind in planes:
             model = PUFF_MODEL if kind == 'puff' else f'sprites/ph_aircraft_{SPRITE[kind]}_8dir.spr'
             if i in have:

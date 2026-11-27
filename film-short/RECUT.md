@@ -6,10 +6,10 @@
 | 4 | 4 | 8 | 5.0 | 0.9 |
 | 5 | 16 | 2 | 10.0 | 5.9 |
 | 6 | 9 | 2 | 5.0 | 3.0 |
-| 7 | 14 | 6 | 7.0 | 3.9 |
+| 7 | 16 | 6 | 7.7 | 4.6 |
 | 8 | 27 | 9 | 10.0 | 6.4 |
 
-Total: 22.2 min (1333 s), 75 shots, 29 cut.
+Total: 22.9 min (1375 s), 77 shots, 27 cut.
 
 Cut: SQ01_SH002, SQ01_SH007, SQ02_SH002, SQ02_SH003, SQ02_SH006, SQ03_SH001, SQ03_SH002, SQ03_SH004, SQ03_SH005, SQ03_SH006, SQ04_SH002, SQ05_SH007, SQ06_SH009, SQ06_SH010, SQ07_SH006, SQ08_SH002, SQ08_SH005, SQ08_SH006, SQ08_SH009, SQ08_SH010, SQ09_SH001, SQ09_SH003, SQ10_SH005, SQ11_SH003, SQ11_SH008, SQ11_SH009, SQ12_SH002, SQ12_SH007, SQ12_SH009
 
@@ -49,12 +49,14 @@ Windows (shot: start in the old shot, new length):
 - SQ06_SH008: 0.00 s, 6.0 s
 - SQ06_SH011: 0.75 s, 6.0 s
 - SQ07_SH001: 0.00 s, 18.1 s
+- SQ07_SH101: 0.00 s, 12.0 s
 - SQ07_SH002: 0.00 s, 28.0 s
 - SQ07_SH003: 0.00 s, 14.9 s
 - SQ07_SH004: 0.00 s, 15.5 s
 - SQ07_SH005: 0.00 s, 20.0 s
 - SQ07_SH007: 0.00 s, 24.0 s
 - SQ07_SH008: 0.00 s, 22.1 s
+- SQ07_SH102: 0.00 s, 30.0 s
 - SQ07_SH009: 0.00 s, 17.2 s
 - SQ07_SH010: 6.50 s, 6.0 s
 - SQ08_SH001: 0.00 s, 20.0 s
