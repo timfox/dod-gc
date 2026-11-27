@@ -35,6 +35,10 @@ def patch_cfg(text: str, chain: str) -> str:
             continue
         out.append(l)
     assert done, 'no alias block found'
+    if not START and any(l.startswith('alias PH_START ') for l in new_alias):
+        # open on the primer hold; it hands over to the first shot, which starts segment 3 audio
+        out = [l for l in out if l.strip() != 'cine_onend SQ01_SH001']
+        out = [('PH_START' if l.strip() == 'SQ01_SH001' else l) for l in out]
     if START:
         out = [('cine_onend ' + START if l.strip() == 'cine_onend SQ01_SH001' else (START if l.strip() == 'SQ01_SH001' else l)) for l in out]
     return '\n'.join(out) + '\n'
