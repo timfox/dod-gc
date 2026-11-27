@@ -78,6 +78,11 @@ VIEW_SETS = {'ze': 'Mitsubishi_A6M2_Zero', 'va': 'Aichi_D3A1_Val', 'ka': 'Nakaji
 # back to the 8-view card
 VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [97 + a for a in range(16)]
 
+# P-40B for the dogfight shots (air_action.py), added only when a shot flies one: 0 and -35 degree
+# headings (32 views, 256 KB of ARAM); from 20 degrees up the card frame stands in
+EXTRA_VIEW_SETS = {}
+P40_VIEWS = ('Curtiss_P_40B_Warhawk', [a * 2 for a in range(16)] + [97 + a for a in range(16)])
+
 def append_aircraft_views(gct: Path) -> int:
     """Step D: append the baked aircraft impostor views to the map's world texture pack as 128x128
     1-bit-alpha CMPR, flagged ARAM-only (flags & 4), named phv_<type>_<view>."""
@@ -91,8 +96,9 @@ def append_aircraft_views(gct: Path) -> int:
     first = (12 + n * 28 + 31) & ~31
     table = [d[12 + i * 28:12 + (i + 1) * 28] for i in range(n)]
     data = bytearray(d[first:first + data_bytes])
-    for key, folder in VIEW_SETS.items():
-        for vid in VIEW_IDS:
+    sets = [(k, f, VIEW_IDS) for k, f in VIEW_SETS.items()] + [(k, f, ids) for k, (f, ids) in EXTRA_VIEW_SETS.items()]
+    for key, folder, view_ids in sets:
+        for vid in view_ids:
             im = Image.open(ZOO / folder / 'frames' / f'{vid:02d}.png').convert('RGBA')
             if im.size != (128, 128):
                 im = im.resize((128, 128), Image.LANCZOS)
@@ -230,6 +236,10 @@ def main():
     ap.add_argument('--aircraft-views', action='store_true', help='step D: append the 64-view aircraft impostor sets to the world texture pack (ARAM)')
     ap.add_argument('--dol', type=Path, help='package this DOL instead of the one inside the base ISO')
     ap.add_argument('--start-silent', action='store_true', help='with --start: do not start the segment audio on the start shot')
+    ap.add_argument('--air-action', action='append', default=[], metavar='SHOT|pilot',
+                    help='formations, strafing, tracers, flak and dogfights in this shot (air_action.py)')
+    ap.add_argument('--crowd-behaviours', action='append', default=[], metavar='SHOT|pilot',
+                    help='rewrite this shot\'s cast with per-figure goals, flee and blast reactions (crowd_behaviours.py)')
     ap.add_argument('--start', help='test disc: start the chain at this shot instead of the first')
     a = ap.parse_args()
     if a.work.exists(): shutil.rmtree(a.work)
@@ -243,6 +253,35 @@ def main():
     cine = dod / 'cine'
     for p in cine.glob('SQ*_SH*.*'): p.unlink()
     for p in (a.film / 'cine').iterdir(): shutil.copy2(p, cine / p.name)
+    crowd_fallen = []
+    air_planes = {}
+    if a.air_action:
+        sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
+        import air_action as aa
+        air_shots = aa.PILOT if a.air_action == ['pilot'] else a.air_action
+        if a.air_action == ['all']:
+            import csv
+            seg = {r['shot']: int(r['segment']) for r in csv.DictReader(open(a.film / 'timeline.csv'))}
+            sj = {x['id']: x for x in json.load(open(HERE / 'data/pearl_harbor/shots.json'))['shots']}
+            air_shots = [x for x in json.load(open(HERE / 'data/pearl_harbor/aircraft_cards_v29.json')) if x in seg]
+            for x in air_shots:
+                if x not in aa.PLANS:
+                    aa.AUTO[x] = aa.auto_plan(x, ' '.join(str(sj.get(x, {}).get(k, '')) for k in ('title', 'action_reference')), seg[x])
+        for s_ in air_shots:
+            air_planes[s_], nfx = aa.apply(cine / f'{s_}.act', cine / f'{s_}.cam', s_)
+            print('air action', s_, len(air_planes[s_]), 'aircraft,', nfx, 'fx')
+        if any(k == 'p40' for v in air_planes.values() for _, k in v):
+            EXTRA_VIEW_SETS['p4'] = P40_VIEWS
+            (dod / 'sprites/ph_aircraft_p40_8dir.spr').write_bytes(aa.p40_sprite(ZOO / P40_VIEWS[0] / 'frames' / '04.png'))
+    if a.crowd_behaviours:
+        sys.path.insert(0, str(HERE / 'tools/pearl_harbor'))
+        import crowd_behaviours as cb
+        shots = cb.PILOT if a.crowd_behaviours == ['pilot'] else a.crowd_behaviours
+        if a.crowd_behaviours == ['all']:
+            shots = cb.rollout_shots(cine)
+        for s in shots:
+            crowd_fallen += cb.apply(cine / f'{s}.act', cine / f'{s}.cam')
+        print('crowd behaviours:', len(shots), 'shots; wounded crowd sprites:', crowd_fallen)
     # Stage 1 look: z=0 packed water and tonemapped Kloppenheim CMPR sky.
     # These overlay the v29 base without modifying that ISO.
     stage1 = a.film / 'stage1-media'
@@ -325,9 +364,13 @@ def main():
         print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
         n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
         print('baked aircraft cards staged:', n)
+        if air_planes:
+            print('air action cards staged:', aa.stage_bsp(dod / 'maps/ph_full_attack.bsp', air_planes))
         if a.ship_cards:
             print('ship cards placed:', si.add_cards(dod / 'maps/ph_full_attack.bsp', [tuple(x.split(':')) for x in a.ship_cards]))
     global START; START = a.start
+    if crowd_fallen:
+        print('crowd sprites set fallen:', cb.set_crowd_fallen(dod / 'maps/ph_full_attack.bsp', crowd_fallen))
     if a.start and not a.start_silent:  # make the named shot start its segment audio too, then kick it off
         seg_audio = None
         for l in chain.splitlines():

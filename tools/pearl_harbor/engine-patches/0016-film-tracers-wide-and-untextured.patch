@@ -1,0 +1,51 @@
+--- a/ref/gx/r_part.c
++++ b/ref/gx/r_part.c
+@@ -206,6 +206,21 @@
+ update tracer color, position, free expired and draw it
+ ================
+ */
++/* Pearl Harbor film: aircraft guns and AA are seen from 1,000-4,000 units, where a 0.75-unit
++ * tracer is under a pixel. While a shot plays, a tracer is at least ~3 px wide (by its depth)
++ * and at full brightness. Returns 0 when no film is running (keep the stock width). */
++static __attribute__((noinline, optimize( "Os" ))) float R_GCFilmTracerWidth( const vec3_t org )
++{
++	static cvar_t *cine_clock;
++	vec3_t d;
++	if( !cine_clock && ( cine_clock = gEngfuncs.pfnGetCvarPointer( "cine_clock" )) == NULL )
++		return 0.0f;
++	if( cine_clock->value < 0.0f )
++		return 0.0f;
++	VectorSubtract( org, RI.rvp.vieworigin, d );
++	return 0.004f * sqrtf( DotProduct( d, d )) + 0.5f;
++}
++
+ void GAME_EXPORT CL_DrawTracers( double frametime, particle_t *cl_active_tracers )
+ {
+ 	vec3_t screenLast, screen;
+@@ -239,6 +254,10 @@
+ 			dot_logged = true;
+ 			gEngfuncs.Con_Reportf( "Xash3D GameCube: EFX tracers skipped, dot sprite unavailable\n" );
+ 		}
++		/* the film has no room for dot.spr: its tracers draw flat (white texture, tinted) */
++		if( R_GCFilmTracerWidth( vec3_origin ) > 0.0f )
++			GL_Bind( XASH_TEXTURE0, tr.whiteTexture );
++		else
+ #endif
+ 		return;
+ 	}
+@@ -316,6 +335,15 @@
+ 				tracer_size *= 0.5f;
+ 			else if( vis == 1 )
+ 				tracer_size *= 0.75f;
++			{
++				float film_w = R_GCFilmTracerWidth( start );
++				if( film_w > 0.0f )
++				{
++					if( film_w > tracer_size )
++						tracer_size = film_w;
++					vis = 2;	/* full brightness below */
++				}
++			}
+ 
+ 			// build point along noraml line (normal is -y, x)
+ 			VectorScale( RI.cull_vup, tmp[0] * tracer_size, normal );
