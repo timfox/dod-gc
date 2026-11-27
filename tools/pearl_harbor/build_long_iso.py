@@ -340,6 +340,8 @@ def main():
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             zout.writestr(info, data, compress_type=info.compress_type)
     shutil.move(tmp, pk3)
+    for rel in filter(None, os.environ.get('PH_DROP_FILES', '').split(':')):   # test switch
+        (dod / rel).unlink(missing_ok=True); print('dropped', rel)
     # rebuild the hybrid disc with the engine's builder, grafting the prepared tree as-is
     spec = importlib.util.spec_from_file_location('gcdisc', ENGINE / 'scripts/build-gamecube-disc.py')
     m = importlib.util.module_from_spec(spec); sys.modules['gcdisc'] = m; spec.loader.exec_module(m)
