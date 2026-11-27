@@ -42,6 +42,8 @@ cat > "$U/Config/Logger.ini" <<'EOF'
 BOOT = True
 OSREPORT = True
 OSREPORT_HLE = True
+VIDEO = True
+FRAMEDUMP = True
 [Options]
 Verbosity = 4
 WriteToConsole = True
@@ -49,8 +51,11 @@ WriteToFile = True
 WriteToWindow = False
 EOF
 export EGL_PLATFORM=x11 QT_QPA_PLATFORM=xcb; unset WAYLAND_DISPLAY; export DISPLAY=${DISPLAY:-:0}
-echo "start $(date -Is) iso=$ISO" > "$OUT/run.txt"
-timeout --signal=INT "$SECS" "$DOLPHIN" -u "$U" -b -e "$ISO" > "$OUT/dolphin-stdout.log" 2>&1 || true
-echo "end $(date -Is)" >> "$OUT/run.txt"
+echo "start $(date -Is) iso=$ISO timeout=$SECS" > "$OUT/run.txt"
+set +e
+timeout --signal=INT "$SECS" "$DOLPHIN" -u "$U" -b -e "$ISO" > "$OUT/dolphin-stdout.log" 2>&1
+ec=$?
+set -e
+echo "end $(date -Is) dolphin_exit=$ec" >> "$OUT/run.txt"
 cp -f "$U/Logs/dolphin.log" "$OUT/dolphin.log" 2>/dev/null || true
 find "$U/Dump" -type f -printf '%s %p\n' >> "$OUT/run.txt" 2>/dev/null || true
