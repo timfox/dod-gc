@@ -8,7 +8,7 @@ hybrid GameCube/ISO9660 disc with the engine's own build_disc() (same DOL, new F
 Nothing in the base ISO's folder is modified.
 """
 from __future__ import annotations
-import argparse, importlib.util, json, os, re, shutil, struct, subprocess, sys, zipfile
+import argparse, csv, importlib.util, json, os, re, shutil, struct, subprocess, sys, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[2]
@@ -25,6 +25,9 @@ def extract_dol(iso: Path, out: Path):
 
 START = None
 SEG_FILES: dict[str, str] = {}
+RESUME = ['']
+SPLIT = None        # 'PHSEG<n>': the film changes to the harbour map at this segment (--newmap-split)
+HARBOR_MAP = 'ph_full_attack_harbor'
 
 def segment_chain(out: list[str]) -> list[str]:
     """Keep only one audio segment's shot aliases in memory at a time.
@@ -139,6 +142,22 @@ def patch_cfg(text: str, chain: str) -> str:
     if i0 is not None and i1 is not None and i1 > i0:
         out = out[i0:i1 + 1] + out[:i0] + out[i1 + 1:]
     out = segment_chain(out)
+    if SPLIT:
+        # The map change: the segment hand-over sets PH_RESUME to the segment and changes level; on
+        # the new map listenserver.cfg runs again and ends with PH_RESUME (first boot: autoexec.cfg
+        # sets it to the opening line).
+        hit = False
+        for i, l in enumerate(out):
+            m = re.match(r'alias (%s) "(.*)"$' % SPLIT, l)
+            if m:
+                out[i] = f'alias {SPLIT}_GO "{m.group(2)}"'
+                out.insert(i + 1, f'alias {SPLIT} "alias PH_RESUME {SPLIT}_GO; changelevel {HARBOR_MAP}"')
+                hit = True
+                break
+        assert hit, 'no ' + SPLIT
+        i1 = next(i for i, l in enumerate(out) if l.startswith('// <<< film block'))
+        RESUME[0] = out[i1 - 1].strip()
+        out[i1 - 1] = 'PH_RESUME'
     if os.environ.get('PH_CFG_EXTRA'):        # test switch: extra console lines at the top
         out = os.environ['PH_CFG_EXTRA'].split(';') + out
     if os.environ.get('PH_CFG_MARKERS'):
@@ -333,6 +352,10 @@ def main():
     ap.add_argument('--newmap', type=Path, metavar='SRC',
                     help='Harbor fleet map (chart frame): stage the chart BSP, its world packs, sky, fleet angle bank '
                          'and Arizona hull from SRC (my copy of Codex\'s build, newmap-src/ with MANIFEST.sha256)')
+    ap.add_argument('--newmap-split', metavar='PHSEG<n>',
+                    help='with --newmap: keep the v29 map and add the harbour map as ph_full_attack_harbor; '
+                         'the film changes level at this segment hand-over (cine for later shots from --film)')
+    ap.add_argument('--old-film', type=Path, help='with --newmap-split: rails for the shots before the change')
     ap.add_argument('--film-body', action='store_true',
                     help='US soldier with FilmGc asset-pack moves (timfox/film-gc mdl_film.py, my read-only clone): '
                          'core into the bootstrap pk3 as gc_studio/us-inf.mdl, its animation pack into models/player')
@@ -355,14 +378,15 @@ def main():
         o = a.newmap / 'out'
         v29_bsp = a.work / 'v29_ph_full_attack.bsp'
         shutil.copy2(dod / 'maps/ph_full_attack.bsp', v29_bsp)
-        shutil.copy2(o / 'all-imposter-perspective/map/ph_full_attack.bsp', dod / 'maps/ph_full_attack.bsp')
+        mapname = HARBOR_MAP if a.newmap_split else 'ph_full_attack'
+        shutil.copy2(o / 'all-imposter-perspective/map/ph_full_attack.bsp', dod / f'maps/{mapname}.bsp')
         sys.path.insert(0, str(HERE / 'tools/pearl_harbor/newmap'))
         import graft
-        print('newmap film entities:', graft.graft(v29_bsp, dod / 'maps/ph_full_attack.bsp',
+        print('newmap film entities:', graft.graft(v29_bsp, dod / f'maps/{mapname}.bsp',
               json.loads((a.film / 'newmap_refit.json').read_text()) if (a.film / 'newmap_refit.json').exists() else {}))
         for pack in (o / 'all-imposter-perspective/map/media').iterdir():
-            shutil.copy2(pack, dod / 'media' / pack.name)
-        shutil.copy2(o / 'fleet-stream/gw_ph_full_attack.gcw', dod / 'media/gw_ph_full_attack.gcw')
+            shutil.copy2(pack, dod / 'media' / pack.name.replace('ph_full_attack', mapname))
+        shutil.copy2(o / 'fleet-stream/gw_ph_full_attack.gcw', dod / f'media/gw_{mapname}.gcw')
         for side in ('rt', 'lf', 'bk', 'ft', 'up', 'dn'):
             shutil.copy2(o / f'december7th_sky_alignment/sky/media/sky_ph_kloppenheim{side}.cmp', dod / 'media')
         for name in ('arizona.cmpr', 'arizona.dl'):
@@ -379,6 +403,19 @@ def main():
     cine = dod / 'cine'
     for p in cine.glob('SQ*_SH*.*'): p.unlink()
     for p in (a.film / 'cine').iterdir(): shutil.copy2(p, cine / p.name)
+    if a.newmap_split and a.old_film:
+        refits = json.loads((a.film / 'newmap_refit.json').read_text())
+        seg_of = {}
+        import csv as _csv
+        for r in _csv.DictReader((a.film / "timeline.csv").open()):
+            seg_of[r['shot']] = int(r['segment'])
+        cut = int(a.newmap_split.replace('PHSEG', ''))
+        old = [s_ for s_, g in seg_of.items() if g < cut]
+        for s_ in old:
+            for ext in ('act', 'cam'):
+                if (a.old_film / 'cine' / f'{s_}.{ext}').is_file():
+                    shutil.copy2(a.old_film / 'cine' / f'{s_}.{ext}', cine / f'{s_}.{ext}')
+        print('old-map rails for', len(old), 'shots before', a.newmap_split)
     crowd_fallen = []
     air_planes = {}
     if a.air_action:
@@ -515,16 +552,21 @@ def main():
             print('ship proxies hidden per shot:', {k: len(v) for k, v in hide.items()})
         if a.aircraft_views:
             print('aircraft impostor views appended:', append_aircraft_views(dod / 'media/wt_ph_full_attack.gct'))
+            if a.newmap_split:
+                print('  harbour map:', append_aircraft_views(dod / f'media/wt_{HARBOR_MAP}.gct'))
         print('aircraft sprites shrunk:', [ (dod / f'sprites/ph_aircraft_{v}_8dir.spr').stat().st_size for v in ('kate', 'val', 'zero')])
-        n = stage_baked_aircraft(dod / 'maps/ph_full_attack.bsp', dict(x.split(':') for x in a.baked_aircraft))
-        print('baked aircraft cards staged:', n)
-        if air_planes:
-            print('air action cards staged:', aa.stage_bsp(dod / 'maps/ph_full_attack.bsp', air_planes))
+        for bsp in [dod / 'maps/ph_full_attack.bsp'] + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap_split else []):
+            n = stage_baked_aircraft(bsp, dict(x.split(':') for x in a.baked_aircraft))
+            print('baked aircraft cards staged:', bsp.name, n)
+            if air_planes:
+                print('air action cards staged:', bsp.name, aa.stage_bsp(bsp, air_planes))
         if a.ship_cards:
             print('ship cards placed:', si.add_cards(dod / 'maps/ph_full_attack.bsp', [tuple(x.split(':')) for x in a.ship_cards]))
     global START; START = a.start
+    global SPLIT; SPLIT = a.newmap_split
     if crowd_fallen:
-        print('crowd sprites set fallen:', cb.set_crowd_fallen(dod / 'maps/ph_full_attack.bsp', crowd_fallen))
+        for bsp in [dod / 'maps/ph_full_attack.bsp'] + ([dod / f'maps/{HARBOR_MAP}.bsp'] if a.newmap_split else []):
+            print('crowd sprites set fallen:', bsp.name, cb.set_crowd_fallen(bsp, crowd_fallen))
     if a.start and not a.start_silent:  # make the named shot start its segment audio too, then kick it off
         seg_audio = None
         for l in chain.splitlines():
@@ -555,11 +597,16 @@ def main():
                 data = jp_core                                      # the Japanese soldier's core
             if jp_skins and info.filename == 'gc_studio/axis-inft.mdl':
                 data = jp_skins
+            if SPLIT and info.filename.lower() == 'autoexec.cfg':
+                autoexec_info = info; continue                      # written after listenserver.cfg
             if info.filename.lower() == 'listenserver.cfg':
                 data = patch_cfg(data.decode('latin-1'), chain).encode('latin-1')
             elif a.newmap and info.filename.startswith(('maps/', 'media/')) and (dod / info.filename).is_file():
                 data = (dod / info.filename).read_bytes()      # the chart map's copies win over the v29 ones
             zout.writestr(info, data, compress_type=info.compress_type)
+        if SPLIT:
+            zout.writestr(autoexec_info, f'alias PH_RESUME "{RESUME[0]}"\n'.encode('latin-1'),
+                          compress_type=autoexec_info.compress_type)
     shutil.move(tmp, pk3)
     for rel in filter(None, os.environ.get('PH_DROP_FILES', '').split(':')):   # test switch
         (dod / rel).unlink(missing_ok=True); print('dropped', rel)
