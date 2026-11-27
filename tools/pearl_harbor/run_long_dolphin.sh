@@ -32,8 +32,8 @@ cat > "$U/Config/GFX.ini" <<'EOF'
 [Settings]
 Backend = OGL
 ShowFPS = False
-DumpCodec = libx264
-DumpFormat = mp4
+DumpCodec = mpeg4
+DumpFormat = avi
 BitrateKbps = 1200
 InternalResolutionFrameDumps = False
 EOF
