@@ -104,7 +104,7 @@ ORBIT = {}
 STRIP_CAST = True       # 27 Nov hybrid plan: the harbour map carries wide shots only, no men
 # hand framing (contact sheet 27 Nov): camera distance band and height cap per shot
 # sky shots look above their subject: aim height per shot (units)
-AIM_Z = {'SQ11_SH004': 520.0, 'SQ09_SH005': 700.0, 'SQ11_SH001': 320.0}
+AIM_Z = {'SQ11_SH004': 260.0, 'SQ09_SH005': 700.0, 'SQ11_SH001': 320.0}
 SHOT_DIST = {
     'SQ05_SH001': (650.0, 900.0, 70.0),    # torpedo run: low over the water at Battleship Row
     'SQ05_SH010': (700.0, 900.0, 60.0),    # rescue: back off the pier pilings
