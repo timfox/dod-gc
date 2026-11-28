@@ -21,6 +21,9 @@ SRC, NEW, DST = HERE / 'film-short', HERE / 'film-newmap', HERE / 'film-hybrid'
 MOVE = ['SQ10_SH001', 'SQ10_SH009', 'SQ10_SH101']   # (the AA-kill take follows the debris shot)
 AFTER = 'SQ11_SH004'
 OLD, HARBOR = 'ph_full_attack', 'ph_full_attack_harbor'
+# 28 Nov frame-rate pass: the slowest old-map shots see most of the v29 map through very wide lenses
+# (measured 32-40 fps); a narrower lens keeps the subject and halves what is drawn
+CAM_FOV = {'SQ12_SH005': 40.0, 'SQ12_SH003': 58.0, 'SQ06_SH005': 58.0}
 
 
 def main():
@@ -73,6 +76,16 @@ def main():
                 out.append(f'alias {s} "{v}"')
             placed = True
         (DST / 'film-ph_long.cfg').write_text('\n'.join(out) + '\n')
+    for shot, fov in CAM_FOV.items():
+        cam = DST / 'cine' / f'{shot}.cam'
+        rows_ = []
+        for l in cam.read_text().splitlines():
+            w = l.split()
+            if w[:1] == ['key'] and len(w) >= 9:
+                w[8] = '%.1f' % fov
+                l = ' '.join(w)
+            rows_.append(l)
+        cam.write_text('\n'.join(rows_) + '\n')
     maps = [HARBOR if split.get(s) == 'harbour' else OLD for s in order]
     changes = [f'{s}:{m}' for (p, s), (pm, m) in zip(zip(order, order[1:]), zip(maps, maps[1:])) if pm != m]
     (DST / 'hybrid.json').write_text(json.dumps(dict(order=order, maps=dict(zip(order, maps)), changes=changes,

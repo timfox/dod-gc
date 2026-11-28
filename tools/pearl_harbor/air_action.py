@@ -34,7 +34,7 @@ GROUND_Z = 80.0          # tracer ends and gun positions (dirt / water puffs sna
 # smoke column instead loaded all its frames as a card and ran its last groups out of MEM1 (27 Nov).
 PUFF_MODEL = 'sprites/ph_trail_puff.spr'
 PUFF_SCALE = 2.2
-SPRITE = {'kate': 'kate', 'val': 'val', 'zero': 'zero', 'p40': 'p40'}
+SPRITE = {'kate': 'kate', 'val': 'val', 'zero': 'zero', 'p40': 'p40', 'p36': 'p36'}
 
 # Pilot plans. Historically: Kates level-bombed in vees from about 3,000 m; Vals rolled in one
 # after another from echelon; Zeros strafed airfields low in twos and threes; two P-40Bs from

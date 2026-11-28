@@ -92,10 +92,11 @@ VIEW_IDS = [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)] + [97 + 
 # P-40B for the dogfight shots (air_action.py), added only when a shot flies one: 0 and 20 degree
 # headings (32 views, 256 KB of ARAM); from 20 degrees up the card frame stands in
 EXTRA_VIEW_SETS = {}
+P36_VIEWS = ('Curtiss_P_36C_Hawk', sorted({a * 2 for a in range(6, 11)} | {32 + a * 2 for a in range(6, 11)}))
 P40_VIEWS = ('Curtiss_P_40B_Warhawk', [a * 2 for a in range(16)] + [32 + a * 2 for a in range(16)])   # 0 and 20 deg: chase cameras sit level or above
 
 ZOO_HIRES = Path.home() / 'Desktop/dodpt-gc/pearl-harbor/out/asset_zoo/hires'
-HIRES_KEYS = ('ze', 'p4')
+HIRES_KEYS = ('ze', 'p4', 'p3')
 # the rear arc (headings 135-225 deg) at 0 and 20 deg elevation: what a chase camera sees
 HIRES_VIEWS = {a * 2 for a in range(6, 11)} | {32 + a * 2 for a in range(6, 11)}
 
@@ -507,6 +508,11 @@ def main():
         if any(k == 'puff' for v in air_planes.values() for _, k in v):
             import air_dogfight
             (dod / 'sprites/ph_trail_puff.spr').write_bytes(air_dogfight.puff_sprite())
+        if any(k == 'p36' for v in air_planes.values() for _, k in v):
+            # P-36C (28 Nov): an 8-direction card plus the chase cameras' rear arc only (the texture pack
+            # holds 512 entries; a full 32-view set would overflow it)
+            EXTRA_VIEW_SETS['p3'] = P36_VIEWS
+            (dod / 'sprites/ph_aircraft_p36_8dir.spr').write_bytes(aa.p40_sprite(ZOO / P36_VIEWS[0] / 'frames' / '04.png'))
         if any(k == 'p40' for v in air_planes.values() for _, k in v):
             EXTRA_VIEW_SETS['p4'] = P40_VIEWS
             (dod / 'sprites/ph_aircraft_p40_8dir.spr').write_bytes(aa.p40_sprite(ZOO / P40_VIEWS[0] / 'frames' / '04.png'))

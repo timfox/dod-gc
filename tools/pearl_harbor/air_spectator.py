@@ -596,7 +596,7 @@ def take_val(T=26.0):
 
 
 def take_p36(T=28.0):
-    """Second wave, near Kaneohe: a P-36 (the P-40's card stands in: no P-36 card yet) on a Zero."""
+    """Second wave, near Kaneohe: a P-36C on a Zero."""
     p36 = [(0.0, (-1500.0, 1500.0, 900.0)), (6.0, (-500.0, 1900.0, 1000.0)), (11.0, (400.0, 1600.0, 900.0)),
            (16.0, (700.0, 900.0, 750.0)), (21.0, (200.0, 400.0, 650.0)), (T, (-700.0, 300.0, 600.0))]
     zero = [(0.0, (-900.0, 1700.0, 950.0)), (6.0, (100.0, 1950.0, 1020.0)), (11.0, (800.0, 1450.0, 880.0)),
@@ -605,7 +605,7 @@ def take_p36(T=28.0):
     fx = tracer_burst(p36, zero, 9.5) + tracer_burst(p36, zero, 14.0) + tracer_burst(p36, zero, 18.2)
     fx += ['fx 18.400 blood 760.0 520.0 560.0 0.5 3', 'fx 23.600 explosion 450.0 260.0 40.0 1.10 3',
            'fx 24.000 smoke 450.0 260.0 60.0 1.30 2']
-    return [('p40', p36), ('zero', zero)], fx
+    return [('p36', p36), ('zero', zero)], fx
 
 
 def take_aakill(T=25.0):
