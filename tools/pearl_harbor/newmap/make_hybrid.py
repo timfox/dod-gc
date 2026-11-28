@@ -6,7 +6,12 @@
   (SQ10_SH009) move to just after SQ11_SH004, ahead of the old-map rescue run.
 - Prints the builder's --map-change arguments and the boot map.
 
-usage: make_hybrid.py [--no-reorder]
+- 28 Nov, 7-change cut (default): the SQ04 morning wides and the SQ07 dogfight pair also go to the
+  harbour; inside segment 5 the two old-map shots (Wheeler aircraft row, Japanese markings) move
+  after "The first blasts", so the SQ04 wides play as one harbour run from the segment's start.
+  --grouping 3 builds the earlier 3-change cut (CSV column map_grouped3), kept as the fallback.
+
+usage: make_hybrid.py [--no-reorder] [--grouping 3|7]
 """
 import csv
 import json
@@ -20,6 +25,7 @@ NOTES = Path.home() / 'Desktop/dodpt-gc/claude-cinematic-notes'
 SRC, NEW, DST = HERE / 'film-short', HERE / 'film-newmap', HERE / 'film-hybrid'
 MOVE = ['SQ10_SH001', 'SQ10_SH009', 'SQ10_SH101']   # (the AA-kill take follows the debris shot)
 AFTER = 'SQ11_SH004'
+MOVE7, AFTER7 = ['SQ04_SH004', 'SQ04_SH006'], 'SQ04_SH007'   # 7-change cut only
 OLD, HARBOR = 'ph_full_attack', 'ph_full_attack_harbor'
 # 28 Nov frame-rate pass: the slowest old-map shots see most of the v29 map through very wide lenses
 # (measured 32-40 fps); a narrower lens keeps the subject and halves what is drawn
@@ -28,7 +34,10 @@ CAM_FOV = {'SQ12_SH005': 40.0, 'SQ12_SH003': 58.0, 'SQ06_SH005': 58.0}
 
 def main():
     reorder = '--no-reorder' not in sys.argv
-    split = {r['shot']: r['map_grouped'] for r in csv.DictReader((NOTES / 'newmap_shot_split.csv').open())}
+    g3 = '--grouping' in sys.argv and sys.argv[sys.argv.index('--grouping') + 1] == '3'
+    col = 'map_grouped3' if g3 else 'map_grouped'
+    split = {r['shot']: r[col] for r in csv.DictReader((NOTES / 'newmap_shot_split.csv').open())}
+    moves = [(MOVE, AFTER)] + ([] if g3 else [(MOVE7, AFTER7)])
     if DST.exists():
         shutil.rmtree(DST)
     shutil.copytree(SRC, DST, symlinks=True)
@@ -40,11 +49,12 @@ def main():
     rows = list(csv.DictReader((DST / 'timeline.csv').open()))
     order = [r['shot'] for r in rows]
     if reorder:
-        move = [s for s in MOVE if s in order]
-        for s in move:
-            order.remove(s)
-        i = order.index(AFTER) + 1
-        order[i:i] = move
+        for mv, after in moves:
+            move = [s for s in mv if s in order]
+            for s in move:
+                order.remove(s)
+            i = order.index(after) + 1
+            order[i:i] = move
         by = {r['shot']: r for r in rows}
         rows = [by[s] for s in order]
         with (DST / 'timeline.csv').open('w', newline='') as f:

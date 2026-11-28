@@ -39,7 +39,7 @@ SUBJECTS = {
     'Arizona': (1540.0, 320.0), 'Oklahoma': (1050.0, 90.0), 'West Virginia': (1242.0, 240.0),
     'California': (732.0, -84.0), 'Nevada': (1536.0, 588.0), 'Maryland': (999.0, 138.0),
     'Tennessee': (1188.0, 288.0), 'Ford Island': (570.0, 300.0), 'Luke Field': chart(2222, 966),
-    'Dry Dock': (600.0, -540.0), 'Navy Yard piers': chart(2490, 1270), 'North bank': chart(2500, 420),
+    'Dry Dock': (600.0, -540.0), 'Harbour sky': (940.0, 1257.0),   # SQ07_SH102 chase path centred on the map 'Navy Yard piers': chart(2490, 1270), 'North bank': chart(2500, 420),
 }
 # v29 anchors: the ships on its straight Battleship Row and the centres of its staged zones
 V29 = {
@@ -47,7 +47,12 @@ V29 = {
     'California': (1380.0, -1050.0), 'Nevada dock': (2000.0, -2150.0), 'Ford Island': (0.0, -120.0),
     'ward': (-1200.0, 2000.0), 'airfield': (2350.0, 500.0), 'north_shore': (0.0, 1450.0),
     'rescue': (-1700.0, -1500.0), 'aftermath': (0.0, -2500.0), 'carrier': (-2350.0, 2450.0),
+    'sky102': (4560.0, 2160.0),     # the middle of the SQ07_SH102 dogfight chase path
 }
+# chase-camera shots: the camera follows the planes, so the rail is moved rigidly (scaled, turned)
+# instead of being aimed at the subject; their aircraft cards are scaled by SCALE too (build switch
+# PH_HARBOR_AIR_SCALE_BY) so the plane keeps its size in frame
+RIGID = {'SQ07_SH102'}
 SHIPS = ('Arizona', 'Oklahoma', 'West Virginia', 'California')
 
 # shot: (subject, v29 anchor or 'ship' for the v29 ship nearest the aim). Harbour and Battleship Row
@@ -84,6 +89,10 @@ PLAN = {
     'SQ09_SH002': ('Ford Island', 'north_shore'), 'SQ09_SH005': ('Ford Island', 'north_shore'),
     'SQ11_SH001': ('Arizona', 'airfield'), 'SQ11_SH002': ('Ford Island', 'airfield'),
     'SQ11_SH004': ('Ford Island', 'airfield'),
+    # 28 Nov: the last wides moved for the 7-change cut (SQ04 morning block, SQ07 dogfight pair)
+    'SQ04_SH001': ('Ford Island', 'airfield'), 'SQ04_SH003': ('Oklahoma', 'north_shore'),
+    'SQ04_SH005': ('Ford Island', 'Oklahoma'), 'SQ04_SH007': ('Arizona', 'airfield'),
+    'SQ07_SH008': ('Ford Island', 'airfield'), 'SQ07_SH102': ('Harbour sky', 'sky102'),
 }
 # the v29 zones with no place on the chart map (it covers the harbour, about 2.3 x 1.7 km)
 MISSING = {
@@ -104,7 +113,7 @@ ORBIT = {}
 STRIP_CAST = True       # 27 Nov hybrid plan: the harbour map carries wide shots only, no men
 # hand framing (contact sheet 27 Nov): camera distance band and height cap per shot
 # sky shots look above their subject: aim height per shot (units)
-AIM_Z = {'SQ11_SH004': 260.0, 'SQ09_SH005': 700.0, 'SQ11_SH001': 320.0}
+AIM_Z = {'SQ11_SH004': 260.0, 'SQ09_SH005': 700.0, 'SQ11_SH001': 320.0, 'SQ07_SH008': 500.0}
 SHOT_DIST = {
     'SQ05_SH001': (650.0, 900.0, 70.0),    # torpedo run: low over the water at Battleship Row
     'SQ05_SH010': (700.0, 900.0, 60.0),    # rescue: back off the pier pilings
@@ -192,7 +201,7 @@ def refit_shot(src: Path, dst: Path, shot: str):
         if w and w[0] == 'key':
             x, y = xy(float(w[2]), float(w[3]))
             z = cam_z(float(w[4]))
-            if AIM:                         # look at the subject, from 260-1400 units away
+            if AIM and shot not in RIGID:   # look at the subject, from 260-1400 units away
                 sx, sy = SUBJECTS[subject]
                 dx, dy = sx - x, sy - y
                 d = math.hypot(dx, dy) or 1.0
@@ -210,7 +219,7 @@ def refit_shot(src: Path, dst: Path, shot: str):
             w[2], w[3], w[4] = '%.1f' % x, '%.1f' % y, '%.1f' % z
             l = ' '.join(w)
         out.append(l)
-    if AIM:                                 # turn the whole rail about the subject to clear the other ships
+    if AIM and shot not in RIGID:           # turn the whole rail about the subject to clear the other ships
         sxy = SUBJECTS[subject]
         rows = [l.split() for l in out]
         keys_ = [(float(w[2]), float(w[3])) for w in rows if w and w[0] == 'key']
