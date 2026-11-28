@@ -103,6 +103,8 @@ GROUND_104 = dict(cam=(700.0, 140.0, 64.0), centre=(1250.0, 380.0, 380.0), gun=(
 ORBIT = {}
 STRIP_CAST = True       # 27 Nov hybrid plan: the harbour map carries wide shots only, no men
 # hand framing (contact sheet 27 Nov): camera distance band and height cap per shot
+# sky shots look above their subject: aim height per shot (units)
+AIM_Z = {'SQ11_SH004': 520.0, 'SQ09_SH005': 700.0, 'SQ11_SH001': 320.0}
 SHOT_DIST = {
     'SQ05_SH001': (650.0, 900.0, 70.0),    # torpedo run: low over the water at Battleship Row
     'SQ05_SH010': (700.0, 900.0, 60.0),    # rescue: back off the pier pilings
@@ -198,9 +200,10 @@ def refit_shot(src: Path, dst: Path, shot: str):
                 want = max(near, min(d, far))
                 z = min(z, zcap)
                 x, y = sx - dx / d * want, sy - dy / d * want
-                z = min(z, SUBJECT_Z + math.tan(math.radians(MAX_PITCH)) * want)   # no steep look-downs
+                aim_z = AIM_Z.get(shot, SUBJECT_Z)
+                z = min(z, aim_z + math.tan(math.radians(MAX_PITCH)) * want)   # no steep look-downs
                 z = max(z, Z_FLOOR)
-                w[5] = '%.2f' % math.degrees(math.atan2(z - SUBJECT_Z, want))
+                w[5] = '%.2f' % math.degrees(math.atan2(z - aim_z, want))
                 w[6] = '%.2f' % math.degrees(math.atan2(dy, dx))
             else:
                 w[6] = '%.2f' % (float(w[6]) + ROW_DEG)

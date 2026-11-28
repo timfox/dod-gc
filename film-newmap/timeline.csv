@@ -15,6 +15,7 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 5,First wave: airfields and Battleship Row,SQ04_SH006,,20.000,10.0,,False,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ04_SH007,,36.000,12.0,,False,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ05_SH001,,30.000,10.0,,False,push-pull rail aircraft pass short cut
+5,First wave: airfields and Battleship Row,SQ05_SH101,,26.000,26.000,,False,spectator take_kate short cut
 5,First wave: airfields and Battleship Row,SQ05_SH002,,16.000,8.0,,False,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ05_SH003,,17.800,10.0,,False,short cut
 5,First wave: airfields and Battleship Row,SQ05_SH004,,35.700,12.0,,False,push-pull rail short cut
@@ -25,6 +26,7 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 5,First wave: airfields and Battleship Row,SQ05_SH010,,16.400,10.0,,False,short cut
 5,First wave: airfields and Battleship Row,SQ05_SH011,,30.000,10.0,,False,push-pull rail aircraft pass short cut
 6,Arizona,SQ06_SH001,,28.120,12.0,,True,push-pull rail short cut
+6,Arizona,SQ06_SH101,,26.000,26.000,,True,spectator take_val short cut
 6,Arizona,SQ06_SH002,,23.440,10.0,,False,push-pull rail short cut
 6,Arizona,SQ06_SH003,,16.590,10.0,,False,short cut
 6,Arizona,SQ06_SH004,,36.000,12.0,,False,push-pull rail short cut
@@ -40,6 +42,7 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 7,People in the fire,SQ07_SH004,,15.460,10.0,,False,short cut
 7,People in the fire,SQ07_SH005,,20.000,10.0,,False,push-pull rail short cut
 7,People in the fire,SQ07_SH007,,24.000,12.0,,False,aircraft pass short cut
+7,People in the fire,SQ07_SH105,,26.000,26.000,,False,spectator take_haleiwa short cut
 7,People in the fire,SQ07_SH008,,22.100,10.0,,False,push-pull rail aircraft pass short cut
 7,People in the fire,SQ07_SH102,,30.000,30.000,,False,spectator dogfight short cut
 7,People in the fire,SQ07_SH103,,25.000,25.000,,False,spectator ground_wheeler short cut
@@ -64,11 +67,13 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 8,Second wave and Nevada,SQ10_SH007,,10.540,10.0,,False,short cut
 8,Second wave and Nevada,SQ10_SH008,,17.460,12.0,,False,short cut
 8,Second wave and Nevada,SQ10_SH009,,13.960,10.0,,False,short cut
+8,Second wave and Nevada,SQ10_SH101,,25.000,25.000,,False,spectator take_aakill short cut
 8,Second wave and Nevada,SQ10_SH010,,20.000,14.0,,False,aircraft pass short cut
 8,Second wave and Nevada,SQ11_SH001,,14.290,10.0,,False,aircraft pass short cut
 8,Second wave and Nevada,SQ11_SH002,,20.150,12.0,,False,aircraft pass short cut
 8,Second wave and Nevada,SQ11_SH004,,16.720,10.0,,False,aircraft pass short cut
 8,Second wave and Nevada,SQ11_SH005,,11.850,10.0,,False,short cut
+8,Second wave and Nevada,SQ11_SH101,,28.000,28.000,,False,spectator take_p36 short cut
 8,Second wave and Nevada,SQ11_SH006,,14.290,10.0,,False,short cut
 8,Second wave and Nevada,SQ11_SH007,,26.260,16.0,,False,aircraft pass short cut
 8,Second wave and Nevada,SQ12_SH001,,6.000,10.0,,False,short cut
