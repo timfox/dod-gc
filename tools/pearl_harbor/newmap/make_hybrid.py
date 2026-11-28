@@ -6,12 +6,13 @@
   (SQ10_SH009) move to just after SQ11_SH004, ahead of the old-map rescue run.
 - Prints the builder's --map-change arguments and the boot map.
 
-- 28 Nov, 7-change cut (default): the SQ04 morning wides and the SQ07 dogfight pair also go to the
-  harbour; inside segment 5 the two old-map shots (Wheeler aircraft row, Japanese markings) move
-  after "The first blasts", so the SQ04 wides play as one harbour run from the segment's start.
-  --grouping 3 builds the earlier 3-change cut (CSV column map_grouped3), kept as the fallback.
+- 28 Nov, 5-change cut (default, Tim: "Move the morning wides only"): the SQ04 morning wides also go
+  to the harbour; inside segment 5 the two old-map shots (Wheeler aircraft row, Japanese markings)
+  move after "The first blasts", so the SQ04 wides play as one harbour run from the segment's start.
+  --grouping 3: the earlier 3-change cut (CSV column map_grouped3), kept as the fallback.
+  --grouping 7: also the SQ07 dogfight pair (map_grouped7; not chosen, kept as a switch).
 
-usage: make_hybrid.py [--no-reorder] [--grouping 3|7]
+usage: make_hybrid.py [--no-reorder] [--grouping 3|5|7]
 """
 import csv
 import json
@@ -34,8 +35,9 @@ CAM_FOV = {'SQ12_SH005': 40.0, 'SQ12_SH003': 58.0, 'SQ06_SH005': 58.0}
 
 def main():
     reorder = '--no-reorder' not in sys.argv
-    g3 = '--grouping' in sys.argv and sys.argv[sys.argv.index('--grouping') + 1] == '3'
-    col = 'map_grouped3' if g3 else 'map_grouped'
+    grouping = sys.argv[sys.argv.index('--grouping') + 1] if '--grouping' in sys.argv else '5'
+    g3 = grouping == '3'
+    col = {'3': 'map_grouped3', '5': 'map_grouped', '7': 'map_grouped7'}[grouping]
     split = {r['shot']: r[col] for r in csv.DictReader((NOTES / 'newmap_shot_split.csv').open())}
     moves = [(MOVE, AFTER)] + ([] if g3 else [(MOVE7, AFTER7)])
     if DST.exists():

@@ -10,10 +10,10 @@ segment,segment_title,shot,mix_start,duration,source_duration,stretch,first_in_s
 4,Opana Point and the harbor at dawn,SQ02_SH005,,24.590,10.0,,False,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ04_SH001,,28.000,14.0,,True,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ04_SH003,,29.600,12.0,,False,push-pull rail aircraft pass short cut
-5,First wave: airfields and Battleship Row,SQ04_SH004,,36.000,12.0,,False,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ04_SH005,,20.000,10.0,,False,push-pull rail short cut
-5,First wave: airfields and Battleship Row,SQ04_SH006,,20.000,10.0,,False,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ04_SH007,,36.000,12.0,,False,push-pull rail short cut
+5,First wave: airfields and Battleship Row,SQ04_SH004,,36.000,12.0,,False,push-pull rail short cut
+5,First wave: airfields and Battleship Row,SQ04_SH006,,20.000,10.0,,False,push-pull rail short cut
 5,First wave: airfields and Battleship Row,SQ05_SH001,,30.000,10.0,,False,push-pull rail aircraft pass short cut
 5,First wave: airfields and Battleship Row,SQ05_SH101,,26.000,26.000,,False,spectator take_kate short cut
 5,First wave: airfields and Battleship Row,SQ05_SH002,,16.000,8.0,,False,push-pull rail short cut

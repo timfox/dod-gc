@@ -609,5 +609,83 @@
    300.0
   ],
   "orbit": 60
+ },
+ "SQ04_SH001": {
+  "subject": "Ford Island",
+  "anchor": "airfield",
+  "v29": [
+   2350.0,
+   500.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ],
+  "orbit": -60
+ },
+ "SQ04_SH003": {
+  "subject": "Oklahoma",
+  "anchor": "north_shore",
+  "v29": [
+   0.0,
+   1450.0
+  ],
+  "chart": [
+   1050.0,
+   90.0
+  ],
+  "orbit": -105
+ },
+ "SQ04_SH005": {
+  "subject": "Ford Island",
+  "anchor": "Oklahoma",
+  "v29": [
+   0.0,
+   -1050.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ],
+  "orbit": 0
+ },
+ "SQ04_SH007": {
+  "subject": "Arizona",
+  "anchor": "airfield",
+  "v29": [
+   2350.0,
+   500.0
+  ],
+  "chart": [
+   1540.0,
+   320.0
+  ],
+  "orbit": 135
+ },
+ "SQ07_SH008": {
+  "subject": "Ford Island",
+  "anchor": "airfield",
+  "v29": [
+   2350.0,
+   500.0
+  ],
+  "chart": [
+   570.0,
+   300.0
+  ],
+  "orbit": -75
+ },
+ "SQ07_SH102": {
+  "subject": "Harbour sky",
+  "anchor": "sky102",
+  "v29": [
+   4560.0,
+   2160.0
+  ],
+  "chart": [
+   940.0,
+   1257.0
+  ],
+  "orbit": 0
  }
 }
