@@ -24,6 +24,7 @@ SPEED = {'zero': 520.0, 'p40': 540.0, 'val': 430.0, 'kate': 400.0}   # units per
 TURN = {'zero': 38.0, 'p40': 30.0, 'val': 26.0, 'kate': 22.0}       # degrees per second
 GUN_CONE, GUN_RANGE = 12.0, 850.0
 TRACER_SPEED = 6000.0
+CLEAR_CAMERA = True     # lift generated cameras out of v29 brushes (bsp_probe.py)
 
 
 def _norm(v):
@@ -164,6 +165,9 @@ def camera_keys(mode, keys_a, keys_b, T, n=60, dist=520.0, height=110.0):
             cam = tuple(pp - f * dist * 1.6 + u * height * 1.5 for pp, f, u in zip(p, fwd, (0, 0, 1)))
             look = mid
             roll = bank * 0.4
+        if CLEAR_CAMERA:                       # 27 Nov: chase cameras stay out of the old map's brushes
+            import bsp_probe
+            cam = bsp_probe.lift(cam)
         d = tuple(b - a for a, b in zip(cam, look))
         yaw = math.degrees(math.atan2(d[1], d[0]))
         pitch = -math.degrees(math.atan2(d[2], math.hypot(d[0], d[1])))        # + looks down

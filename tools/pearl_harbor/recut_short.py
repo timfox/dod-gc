@@ -39,7 +39,7 @@ SPECTATOR = [('SQ07_SH001', 'SQ07_SH101', 'strafe', 12.0), ('SQ07_SH008', 'SQ07_
              ('SQ07_SH007', 'SQ07_SH105', 'take_haleiwa', 26.0), ('SQ10_SH009', 'SQ10_SH101', 'take_aakill', 25.0),
              ('SQ11_SH005', 'SQ11_SH101', 'take_p36', 28.0)]
 GROUND = {   # camera at eye height where the shot casts stand on open ground; fight centre off to one side
-    'ground_wheeler': dict(cam=(2180.0, 260.0, 96.0), centre=(2700.0, 760.0, 360.0), gun=(2120.0, 220.0), ground=36.0),   # 27 Nov: clear of the hangar smoke
+    'ground_wheeler': dict(cam=(2100.0, 500.0, 96.0), centre=(2700.0, 760.0, 360.0), gun=(2060.0, 460.0), ground=36.0),   # 27 Nov: open ground, clear line of sight (BSP point test)
     'ground_harbour': dict(cam=(-1736.0, -1500.0, 68.0), centre=(-1150.0, -2000.0, 380.0), gun=(-1800.0, -1560.0), ground=8.0),
 }
 SPEC_CENTRE = (2700.0, 690.0, 650.0)    # over Wheeler in the v29 map (its airfield zone)
