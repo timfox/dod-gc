@@ -362,6 +362,19 @@ def ground_camera_keys(cam_pos, keys_follow, T, n=60, lag=0.35, max_turn=70.0, s
 GROUND_SIM = dict(floor=190.0, ceil=600.0, radius=450.0)   # 27 Nov: tighter, so the sky is not empty
 
 
+def _seen(cam, ac):
+    """Share of half-second samples in which a plane has a clear line of sight from the camera (v29 brushes)."""
+    import bsp_probe
+    def los(a, b, n=24):
+        return all(bsp_probe.contents(tuple(a[i] + (b[i] - a[i]) * k / n for i in range(3))) == -1 for k in range(1, n))
+    samples = list(range(0, min(len(a['track']) for a in ac), 15))
+    seen = 0
+    for k in samples:
+        if any(len(a['track']) > k and los(cam, a['track'][k][1]) for a in ac):
+            seen += 1
+    return seen / max(1, len(samples))
+
+
 def pick_ground_seed(cam, centre, T, roster=None, tries=400):
     """A fight for a ground camera: a kill whose crash lands 700-2500 units out (beyond the foreground,
     not on the camera), and at least one pass within 450 units so a plane fills the frame once."""
@@ -374,7 +387,7 @@ def pick_ground_seed(cam, centre, T, roster=None, tries=400):
         near = min(math.dist(cam, p) for a in ac for t, p in a['track'][::5])
         crash = [a['track'][-1][1] for a in ac if a['down'] is not None]
         cd = min(math.dist(cam[:2], c[:2]) for c in crash)
-        if near < 450 and 700 < cd < 2500:
+        if near < 450 and 700 < cd < 2500 and (not CLEAR_CAMERA or _seen(cam, ac) >= 0.85):
             return seed
         if best is None and near < 600:
             best = seed
