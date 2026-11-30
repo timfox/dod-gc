@@ -1,0 +1,1 @@
+--map-change SQ02_SH006:ph_full_attack --map-change SQ04_SH006:ph_full_attack --map-change SQ05_SH008:ph_full_attack --map-change SQ06_SH005:ph_full_attack --map-change SQ07_SH102:ph_full_attack --map-change SQ08_SH008:ph_full_attack --map-change SQ10_SH003:ph_full_attack --map-change SQ11_SH004:ph_full_attack --map-change SQ12_SH006:ph_full_attack

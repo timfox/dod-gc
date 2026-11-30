@@ -1,0 +1,20 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+actor crew_01 allies none 3
+key 0.000 2314.0 430.0 36.0 0.00 stand
+key 24.000 2322.00 448.00 36.00 0.00 stand
+actor crew_02 allies none 2
+key 0.000 2338.0 430.0 36.0 0.00 stand
+key 24.000 2346.00 448.00 36.00 0.00 stand
+prop PH_AIR_SQ07_SH007_0 linear -x
+pkey 0.000 3174.2 426.7 409.8 146.00
+pkey 24.000 1665.40 1444.50 409.80 146.00
+prop PH_AIR_SQ07_SH007_1 linear -x
+pkey 0.000 3249.6 575.3 435.8 146.00
+pkey 24.000 1740.70 1593.10 435.80 146.00
+prop PH_AIR_SQ07_SH007_2 linear -x
+pkey 0.000 3540.2 309.4 461.8 146.00
+pkey 24.000 2031.40 1327.10 461.80 146.00
+prop PH_AIR_SQ07_SH007_3 linear -x
+pkey 0.000 3666.3 450.7 487.8 146.00
+pkey 24.000 2157.40 1468.40 487.80 146.00

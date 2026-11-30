@@ -1,0 +1,4 @@
+cam 1
+# generated hold before the first shot (see PRIMER_S)
+key 0.000 -2350.0 620.0 260.0 5.16 90.00 0.00 73.7 linear
+key 3.000 -2350.0 620.0 260.0 5.16 90.00 0.00 73.7 linear

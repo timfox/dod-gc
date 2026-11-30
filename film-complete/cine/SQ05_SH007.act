@@ -1,0 +1,16 @@
+act 1
+// Exported from Maya; timestamps match the paired .cam shot.
+actor crew_01 allies none 3
+key 0.000 -34.97 -1117.68 75.00 0.00 stand
+key 6.000 -33.79 -1115.04 75.00 0.00 stand
+actor crew_02 allies none 2
+key 0.000 -10.97 -1117.68 75.00 0.00 stand
+key 6.000 -9.79 -1115.04 75.00 0.00 stand
+actor crew_03 allies none 1
+key 0.000 13.03 -1117.68 75.00 0.00 stand
+key 6.000 14.21 -1115.04 75.00 0.00 stand
+actor crew_04 allies none 0
+key 0.000 37.03 -1117.68 75.00 0.00 stand
+key 6.000 38.21 -1115.04 75.00 0.00 stand
+fx 1.119 water 0.0 -1050.0 10.0 0.62 2
+fx 5.652 water 46.0 -1076.0 10.0 0.76 2
