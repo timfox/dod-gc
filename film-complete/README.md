@@ -15,6 +15,13 @@ event shows, and what is thin or missing: `COVERAGE.md`.
 - Sound: battle-sound beds only (`battle_audio.py`), no narration, no music. Beds are handed out in play
   order (ph_e2s3 .. ph_e2s7 used, ph_e2s8 empty), so each is one contiguous run.
 
+## Best capture
+
+`map_changes_every7.txt` is the reload list (`recut_complete.py --reload-every 7`) that gave the longest capture:
+shots 1-91, SQ01_SH001 to SQ10_SH009, 0:00-23:59 (see `COVERAGE.md` for why it stopped). Build with
+`$(cat film-complete/map_changes_every7.txt)` in place of `map_changes.txt` below. The committed `map_changes.txt`
+is the every-12 list, which stopped earlier.
+
 ## Rebuild
 
 ```bash
