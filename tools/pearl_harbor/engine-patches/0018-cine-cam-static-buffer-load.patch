@@ -1,0 +1,75 @@
+From: Day 1 production (2026-12-01)
+Subject: [PATCH] cine: GC .cam static 8KB buffer, no FS_LoadFile fallback
+
+Enlarge s_cine_cam_buf to 8192 and never fall back to heap FS_LoadFile on
+GameCube (fixes SQ10_SH101 class failures when static path missed).
+
+--- engine/client/cl_cine.c
++++ engine/client/cl_cine.c
+@@ -71,8 +71,10 @@
+ 
+ #if XASH_GAMECUBE
+ /* Largest film .cam in film-complete/ is 3840 bytes. Keep the text off the
+- * FileSystem pool so a late shot still parses when MEM1 is ~18 KB free. */
+-#define CINE_CAM_BUF 4096
++ * FileSystem pool so a late shot still parses when MEM1 is ~18 KB free.
++ * Day1: bump to 8192 and never fall back to FS_LoadFile on GC (that heap
++ * alloc is what failed at SQ10_SH101 even when the static path should win). */
++#define CINE_CAM_BUF 8192
+ static char s_cine_cam_buf[CINE_CAM_BUF];
+ #endif
+ 
+@@ -89,31 +91,37 @@
+ 	{
+ 		file_t *f = FS_Open( path, "rb", false );
+ 
+-		if( f )
++		if( !f )
++		{
++			Con_Printf( S_ERROR "cine: no %s\n", path );
++			return false;
++		}
++		len = FS_FileLength( f );
++		if( len <= 0 || len + 1 > (fs_offset_t)sizeof( s_cine_cam_buf ))
+ 		{
+-			len = FS_FileLength( f );
+-			if( len > 0 && len < (fs_offset_t)sizeof( s_cine_cam_buf ))
+-			{
+-				if( FS_Read( f, s_cine_cam_buf, len ) == len )
+-				{
+-					s_cine_cam_buf[len] = '\0';
+-					text = (byte *)s_cine_cam_buf;
+-				}
+-			}
+ 			FS_Close( f );
++			Con_Printf( S_ERROR "cine: %s size %d not usable\n", path, (int)len );
++			return false;
+ 		}
++		if( FS_Read( f, s_cine_cam_buf, (size_t)len ) != len )
++		{
++			FS_Close( f );
++			Con_Printf( S_ERROR "cine: short read %s\n", path );
++			return false;
++		}
++		FS_Close( f );
++		s_cine_cam_buf[len] = '\0';
++		text = (byte *)s_cine_cam_buf;
+ 	}
+-#endif
+-	if( !text )
+-	{
+-		text = FS_LoadFile( path, &len, false );
+-		heap_text = text != NULL;
+-	}
++#else
++	text = FS_LoadFile( path, &len, false );
++	heap_text = text != NULL;
+ 	if( !text )
+ 	{
+ 		Con_Printf( S_ERROR "cine: no %s\n", path );
+ 		return false;
+ 	}
++#endif
+ 	ok = Cine_ParsePath( &cine.path, (const char *)text, err, sizeof( err ));
+ 	if( heap_text )
+ 		Mem_Free( text );

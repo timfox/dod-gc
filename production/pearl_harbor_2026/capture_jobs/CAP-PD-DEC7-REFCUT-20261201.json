@@ -1,0 +1,19 @@
+{
+  "id": "CAP-PD-DEC7-REFCUT-20261201",
+  "started": "2026-12-01T16:58:58-08:00",
+  "pd_source_id": "PD-DEC7-LONG",
+  "iso": "/home/tim/Desktop/dodpt-gc/pearl-harbor/out/december7th_recreation/december7th-reference-cut.iso",
+  "authored_duration_s": 600.0,
+  "shots": 155,
+  "shot_map": "/home/tim/Desktop/dodpt-gc/pearl-harbor/out/december7th_recreation/shot-map.csv",
+  "systemd_unit": "ph-pd-dec7-refcut2.service",
+  "outdir_pointer": "/tmp/ph-pd-capture-outdir.txt",
+  "status": "completed_155_of_155",
+  "approved": true,
+  "note": "NEW Dolphin capture of PD-matched December 7th 45:00-55:00 recreation rails",
+  "ended": "2026-12-01T17:16:00-08:00",
+  "raw_master": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/pd-matched-2026-12-01/pd_dec7_refcut_full_NEW.mp4",
+  "raw_duration_s": 765.664,
+  "cine_done_count": 155,
+  "outdir": "/dev/shm/ph-pd-capture/dec7-refcut-20261201-165936"
+}

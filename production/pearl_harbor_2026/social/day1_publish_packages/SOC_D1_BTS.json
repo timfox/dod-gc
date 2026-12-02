@@ -1,0 +1,50 @@
+{
+  "id": "SOC_D1_BTS",
+  "slot_la": "20:00",
+  "type": "bts",
+  "file": "short03_bts_process.mp4",
+  "title": "Building Pearl Harbor on GameCube \u2014 process (WIP)",
+  "description": "Behind-the-scenes process clip. May be usable as BTS after labeling; not a substitute for PD-matched feature minutes.",
+  "captions": "Process BTS \u2014 GameCube Pearl Harbor production.",
+  "cta": "More process this week.",
+  "status": "wip_review_as_bts_only",
+  "timezone": "America/Los_Angeles",
+  "date": "2026-12-01",
+  "duration_s": 45.0,
+  "media_path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/day1-2026-12-01-wip-dated-greybox/short03_bts_process.mp4",
+  "thumbnail_path": "/home/tim/Desktop/dodpt-gc/pearl-harbor-long-claude/production/pearl_harbor_2026/social/day1_publish_packages/SOC_D1_BTS_thumb.jpg",
+  "approved_for_campaign": false,
+  "bulkpublish": {
+    "capabilities_observed": {
+      "canCreatePosts": true,
+      "canPublishPosts": true,
+      "canApprovePosts": true
+    },
+    "recommended_channels": [
+      "youtube",
+      "instagram",
+      "facebook",
+      "linkedin",
+      "tumblr",
+      "discord"
+    ],
+    "blocked_channels": {
+      "x": {
+        "id": 5973,
+        "account": "gopexllc",
+        "ok": false,
+        "reason": "needsReconnect token expired"
+      }
+    },
+    "do_not_upload_until": "Tim authorizes AFTER PD-matched replacements OR explicit WIP BTS exception",
+    "create_post_payload_template": {
+      "status": "draft",
+      "channelIds": [
+        5974,
+        5969
+      ],
+      "content": "Behind-the-scenes process clip. May be usable as BTS after labeling; not a substitute for PD-matched feature minutes.",
+      "title": "Building Pearl Harbor on GameCube \u2014 process (WIP)"
+    }
+  }
+}

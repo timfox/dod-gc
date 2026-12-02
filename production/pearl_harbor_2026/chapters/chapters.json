@@ -1,0 +1,21 @@
+{
+  "project": "pearl_harbor_2026",
+  "updated": "2026-12-01T16:55:00-08:00",
+  "timezone": "America/Los_Angeles",
+  "cinematic_working_title": "Pearl Harbor: The Morning of December 7",
+  "documentary_working_title": "Pearl Harbor Reconstructed",
+  "chapters": [
+    {"id": "CH01", "title": "Launch and Approach", "hist_start": "06:00", "hist_end": "07:55", "cin_budget_min": 10, "doc_budget_min": 10, "events": ["carrier_launch", "ward_engagement", "radar_contact", "approach_oahu"], "day1_status": "partial_cuts_exported"},
+    {"id": "CH02", "title": "First Wave Strikes", "hist_start": "07:55", "hist_end": "08:10", "cin_budget_min": 12, "doc_budget_min": 12, "events": ["first_wave_attack", "torpedo_attacks"], "day1_status": "partial_cuts_exported"},
+    {"id": "CH03", "title": "Battleship Row Catastrophe", "hist_start": "08:00", "hist_end": "08:15", "cin_budget_min": 12, "doc_budget_min": 12, "events": ["oklahoma_capsize", "arizona_explosion"], "day1_status": "partial_cuts_exported"},
+    {"id": "CH04", "title": "Airfields Under Fire", "hist_start": "07:55", "hist_end": "08:30", "cin_budget_min": 10, "doc_budget_min": 10, "events": ["defenses_organize", "first_wave_withdrawal"], "day1_status": "source_in_capture"},
+    {"id": "CH05", "title": "Rescue and Damage Control", "hist_start": "08:10", "hist_end": "08:40", "cin_budget_min": 8, "doc_budget_min": 8, "events": ["rescue_and_damage_control"], "day1_status": "thin_in_capture"},
+    {"id": "CH06", "title": "Second Wave", "hist_start": "08:40", "hist_end": "09:15", "cin_budget_min": 12, "doc_budget_min": 10, "events": ["second_wave_arrival", "continued_attacks"], "day1_status": "partial_capture"},
+    {"id": "CH07", "title": "Nevada Sortie", "hist_start": "08:50", "hist_end": "09:30", "cin_budget_min": 10, "doc_budget_min": 8, "events": ["nevada_sortie"], "day1_status": "partial_capture"},
+    {"id": "CH08", "title": "Withdrawal", "hist_start": "09:30", "hist_end": "10:00", "cin_budget_min": 8, "doc_budget_min": 8, "events": ["japanese_withdrawal"], "day1_status": "not_captured"},
+    {"id": "CH09", "title": "Aftermath Harbor", "hist_start": "10:00", "hist_end": "12:00", "cin_budget_min": 10, "doc_budget_min": 12, "events": ["aftermath"], "day1_status": "not_captured"},
+    {"id": "CH10", "title": "Airfield Aftermath", "hist_start": "10:00", "hist_end": "14:00", "cin_budget_min": 8, "doc_budget_min": 10, "events": ["aftermath"], "day1_status": "planned"},
+    {"id": "CH11", "title": "Evidence and Uncertainty", "hist_start": null, "hist_end": null, "cin_budget_min": 10, "doc_budget_min": 12, "events": [], "day1_status": "doc_structure_only"},
+    {"id": "CH12", "title": "Close and Remembrance", "hist_start": null, "hist_end": null, "cin_budget_min": 10, "doc_budget_min": 8, "events": [], "day1_status": "planned"}
+  ]
+}

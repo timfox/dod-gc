@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-01",
+  "timezone": "America/Los_Angeles",
+  "exports": [
+    {"id": "EDIT_D1_CIN", "kind": "cinematic", "duration_s": 185.067, "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/day1-2026-12-01/day1_cinematic_3min.mp4", "status": "exported"},
+    {"id": "EDIT_D1_DOC", "kind": "documentary", "duration_s": 195.114, "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/day1-2026-12-01/day1_documentary_3min.mp4", "status": "exported"},
+    {"id": "EDIT_D1_BTS", "kind": "bts", "duration_s": 60.0, "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/day1-2026-12-01/bts_day1_pipeline_review.mp4", "status": "exported"}
+  ]
+}

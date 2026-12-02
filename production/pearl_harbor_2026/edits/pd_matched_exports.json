@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-01",
+  "timezone": "America/Los_Angeles",
+  "policy": "approved minutes only from NEW PD-matched captures",
+  "exports": [
+    {"id": "EDIT_PD_CIN", "kind": "cinematic", "duration_s": 725.034, "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/pd-matched-2026-12-01/approved_cinematic_pd_matched_NEW.mp4", "status": "exported_approved_source", "pd_source": "PD-DEC7-LONG"},
+    {"id": "EDIT_PD_DOC", "kind": "documentary", "duration_s": 561.076, "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/pd-matched-2026-12-01/approved_documentary_pd_matched_NEW.mp4", "status": "exported_approved_source", "pd_source": "PD-DEC7-LONG"},
+    {"id": "EDIT_PD_BTS", "kind": "bts", "duration_s": 60.034, "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/pd-matched-2026-12-01/bts_pd_capture_process_NEW.mp4", "status": "exported", "pd_source": "PD-DEC7-LONG"},
+    {"id": "EDIT_PD_RAW", "kind": "capture_master", "duration_s": 765.664, "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/pd-matched-2026-12-01/pd_dec7_refcut_full_NEW.mp4", "status": "exported_approved_source", "pd_source": "PD-DEC7-LONG"}
+  ]
+}
