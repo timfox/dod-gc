@@ -1,27 +1,28 @@
 # Pearl Harbor 2026 — production status
 
-Updated: 2026-12-01 16:55 America/Los_Angeles (Day 1)
+Updated: 2026-12-01 16:59 America/Los_Angeles
 
-## Day 1 gate
+## Approved finished minutes (campaign)
 
-Pipeline proof complete from existing film-complete capture (shots 1–91 / 0:00–23:59).
-Finished Day 1 cinematic, documentary, three shorts, and first BTS clip exported.
-
-## Running totals (approved finished minutes)
-
-| Track | Day 1 finished | Campaign target | Notes |
+| Track | Approved | Target | Notes |
 |---|---:|---:|---|
-| Cinematic | 3:05 | ~120:00 | From reload capture; not full 28:50 |
-| Documentary | 3:15 | ~120:00 | Distinct caption/card treatment |
-| BTS | 1:00 (+0:45 short) | ~35:00 | Excerpt from prior BTS review |
-| Social shorts | 3 of 21 | 21 | Dec 1 set exported, not uploaded |
+| Cinematic | **0:00** | ~120:00 | Reset: greybox Day1 cuts disqualified |
+| Documentary | **0:00** | ~120:00 | Reset |
+| BTS | **0:00** | ~35:00 | Prior BTS may be process-only until labeled |
+| Social shorts | **0 / 21** | 21 | Day1 shorts WIP only |
 
-## Capture
+## WIP / dated (not approved)
 
-- Best source: `out/complete-cut/ph-complete-reload-SQ01-to-SQ10_SH009.mp4` (1500 s)
-- Uncaptured: SQ10_SH101–SQ12_SH010 (~4:51 of film-complete)
-- Engine cine-load patch authored: `tools/pearl_harbor/engine-patches/0018-cine-cam-static-buffer-load.patch` (applied in local xash3d-gc-hl1 tree; DOL rebuild not completed this session)
+- Greybox reload editorial: Project store `media/day1-2026-12-01-wip-dated-greybox/`
+- Source capture proof only: `pearl-harbor-long-claude/out/complete-cut/ph-complete-reload-SQ01-to-SQ10_SH009.mp4` (1500 s)
 
-## Event maps
+## Active work
 
-`docs/PEARL_HARBOR_EVENT_MAPS.md` already committed on `cinematic/ph-newmap-claude` (27a4d22).
+- PD sources locked: *December 7th* (1943) NARA 40099 / IA gov.ntis.ava18528vnb1 (+ combat film indexes)
+- Shot-match board: `production/pearl_harbor_2026/sources/pd_shot_match_board.md`
+- NEW capture running: december7th-reference-cut.iso (155 PD-matched setups, 600 s authored)
+- DOL rebuild NM21 with cine-load static buffer (8192, no GC FS_LoadFile fallback) in progress
+
+## Scope flag
+
+Until NEW PD-matched captures land and pass review, **120-minute claims remain blocked**. Throughput forecast must wait on measured new-capture wall time. If Day 2–7 cannot produce PD-matched minutes at prior edit rates, a runtime scope decision is required before Dec 7.

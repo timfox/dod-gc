@@ -1,0 +1,14 @@
+{
+  "id": "CAP-PD-DEC7-REFCUT-20261201",
+  "started": "2026-12-01T16:58:58-08:00",
+  "pd_source_id": "PD-DEC7-LONG",
+  "iso": "/home/tim/Desktop/dodpt-gc/pearl-harbor/out/december7th_recreation/december7th-reference-cut.iso",
+  "authored_duration_s": 600.0,
+  "shots": 155,
+  "shot_map": "/home/tim/Desktop/dodpt-gc/pearl-harbor/out/december7th_recreation/shot-map.csv",
+  "systemd_unit": "ph-pd-dec7-refcut2.service",
+  "outdir_pointer": "/tmp/ph-pd-capture-outdir.txt",
+  "status": "running",
+  "approved": false,
+  "note": "NEW Dolphin capture of PD-matched December 7th 45:00-55:00 recreation rails"
+}
