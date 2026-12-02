@@ -1,0 +1,12 @@
+{
+  "id": "CAP-PD-DEC7-4055-20261201",
+  "pd_source": "PD-DEC7-LONG",
+  "iso": "/home/tim/Desktop/dodpt-gc/pearl-harbor/out/december7th_40_55/december7th-reference-cut.iso",
+  "authored_duration_s": 900,
+  "shots": 197,
+  "interval": [2400, 3300],
+  "status": "starting",
+  "started": "2026-12-01T17:20:18-08:00",
+  "approved_eligible": true,
+  "note": "Wave2 NEW PD-matched — expands 40:00–55:00 vs prior 45–55 refcut"
+}
