@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-01",
+  "timezone": "America/Los_Angeles",
+  "shorts": [
+    {
+      "id": "SOC_D1_CIN",
+      "slot": "08:30",
+      "type": "cinematic",
+      "hook": "Arizona magazine — in-engine",
+      "duration_s": 35.0,
+      "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/day1-2026-12-01/short01_cinematic_arizona.mp4",
+      "related_longform": "cinematic",
+      "publish_status": "exported",
+      "published_url": null
+    },
+    {
+      "id": "SOC_D1_HIST",
+      "slot": "13:00",
+      "type": "historical",
+      "hook": "06:37 — USS Ward opens fire",
+      "duration_s": 32.0,
+      "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/day1-2026-12-01/short02_historical_ward.mp4",
+      "related_longform": "documentary",
+      "publish_status": "exported",
+      "published_url": null
+    },
+    {
+      "id": "SOC_D1_BTS",
+      "slot": "20:00",
+      "type": "bts_technical",
+      "hook": "Building Pearl Harbor on GameCube",
+      "duration_s": 45.0,
+      "path": "/home/tim/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f49ca5d-b0bb-47bb-b36a-08f5e2158178/files/media/day1-2026-12-01/short03_bts_process.mp4",
+      "related_longform": "bts",
+      "publish_status": "exported",
+      "published_url": null
+    }
+  ]
+}

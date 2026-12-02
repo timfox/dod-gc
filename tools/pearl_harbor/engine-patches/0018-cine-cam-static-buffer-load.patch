@@ -1,0 +1,54 @@
+From: Day 1 production (2026-12-01)
+Subject: [PATCH] cine: load .cam via static buffer (no FS_LoadFile heap)
+
+Fixes mid-film failure at ~18 KB free heap when loading ~4 KB spectator
+.cam files (SQ10_SH101). Apply on xash3d-gc engine tree with:
+  patch -p0 < 0018-cine-cam-static-buffer-load.patch
+
+--- engine/client/cl_cine.c
++++ engine/client/cl_cine.c
+@@ -64,20 +64,36 @@
+ static qboolean CL_CineLoad( const char *name )
+ {
+ 	char path[MAX_QPATH], err[128];
+-	fs_offset_t len = 0;
+-	byte *text;
+-	qboolean ok;
++	/* Spectator .cam files top out near 4 KB. FS_LoadFile failed mid-film when
++	 * free heap was ~18 KB (see film-complete/COVERAGE.md at SQ10_SH101). Read
++	 * into a static buffer so the load does not need a heap allocation. */
++	static char text[8192];
++	file_t *f;
++	fs_offset_t len, got;
+ 
+ 	Q_snprintf( path, sizeof( path ), "cine/%s.cam", name );
+-	text = FS_LoadFile( path, &len, false );
+-	if( !text )
++	f = FS_Open( path, "rb", false );
++	if( !f )
+ 	{
+ 		Con_Printf( S_ERROR "cine: no %s\n", path );
+ 		return false;
+ 	}
+-	ok = Cine_ParsePath( &cine.path, (const char *)text, err, sizeof( err ));
+-	Mem_Free( text );
+-	if( !ok )
++	len = FS_FileLength( f );
++	if( len <= 0 || len >= (fs_offset_t)sizeof( text ) )
++	{
++		FS_Close( f );
++		Con_Printf( S_ERROR "cine: %s size %d not usable\n", path, (int)len );
++		return false;
++	}
++	got = FS_Read( f, text, (size_t)len );
++	FS_Close( f );
++	if( got != len )
++	{
++		Con_Printf( S_ERROR "cine: short read %s (%d of %d)\n", path, (int)got, (int)len );
++		return false;
++	}
++	text[len] = '\0';
++	if( !Cine_ParsePath( &cine.path, text, err, sizeof( err )) )
+ 	{
+ 		Con_Printf( S_ERROR "cine: %s %s\n", path, err );
+ 		return false;

@@ -1,0 +1,71 @@
+{
+  "updated": "2026-12-01T16:55:00-08:00",
+  "source_capture": {
+    "path": "/home/tim/Desktop/dodpt-gc/pearl-harbor-long-claude/out/complete-cut/ph-complete-reload-SQ01-to-SQ10_SH009.mp4",
+    "duration_s": 1500,
+    "shots": "SQ01_SH001..SQ10_SH009",
+    "capture_mode": "Dolphin/Xvfb"
+  },
+  "scenes": [
+    {
+      "scene_id": "SC_D1_CIN_STRIKE",
+      "chapter_id": "CH02",
+      "editorial": "cinematic",
+      "title": "First-wave strike into torpedo runs",
+      "source_range_s": [420, 540],
+      "events": ["first_wave_attack", "torpedo_attacks"],
+      "export": "day1_cinematic_3min.mp4 (segment A)"
+    },
+    {
+      "scene_id": "SC_D1_CIN_ARIZONA",
+      "chapter_id": "CH03",
+      "editorial": "cinematic",
+      "title": "Arizona approach and blast",
+      "source_range_s": [722, 782],
+      "events": ["arizona_explosion"],
+      "export": "day1_cinematic_3min.mp4 (segment B)"
+    },
+    {
+      "scene_id": "SC_D1_DOC_LAUNCH",
+      "chapter_id": "CH01",
+      "editorial": "documentary",
+      "title": "Carrier launch with sourced caption",
+      "source_range_s": [20, 48],
+      "claim_note": "Dramatized reconstruction; not archival film",
+      "export": "day1_documentary_3min.mp4"
+    },
+    {
+      "scene_id": "SC_D1_DOC_WARD",
+      "chapter_id": "CH01",
+      "editorial": "documentary",
+      "title": "Ward engagement claim",
+      "source_range_s": [158, 182],
+      "claim_note": "Visual evidence thin: no sub model in take",
+      "export": "day1_documentary_3min.mp4"
+    },
+    {
+      "scene_id": "SC_D1_DOC_APPROACH",
+      "chapter_id": "CH01",
+      "editorial": "documentary",
+      "title": "Approach geography",
+      "source_range_s": [300, 335],
+      "export": "day1_documentary_3min.mp4"
+    },
+    {
+      "scene_id": "SC_D1_DOC_TORPEDO",
+      "chapter_id": "CH02",
+      "editorial": "documentary",
+      "title": "Torpedo runs with event caption",
+      "source_range_s": [450, 490],
+      "export": "day1_documentary_3min.mp4"
+    },
+    {
+      "scene_id": "SC_D1_DOC_ARIZONA",
+      "chapter_id": "CH03",
+      "editorial": "documentary",
+      "title": "Arizona magazine with method note",
+      "source_range_s": [730, 775],
+      "export": "day1_documentary_3min.mp4"
+    }
+  ]
+}

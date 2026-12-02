@@ -18,7 +18,7 @@ to be cut in the edit).
   reload) died at SQ10_SH004 (#86) and later at SQ07_SH102 (#62); every 10 and every 15 died at SQ07_SH102;
   every 9 hung at SQ06_SH009. A reload does not prevent it: the failing read is often the first or second one
   after a reload, so adding reloads moves the failure around instead of fixing it. A reliable full capture
-  needs an engine change to the cine file load (small buffer or no heap allocation), which has not been started.
+  needs an engine change to the cine file load (small buffer or no heap allocation). Day 1 (2026-12-01) wrote `tools/pearl_harbor/engine-patches/0018-cine-cam-static-buffer-load.patch` and applied it in the local xash3d-gc-hl1 tree; DOL rebuild and re-capture of shots 92-113 are still pending.
 - **Part-way start discs:** `build_long_iso.py --start SQ07_SH103`, `SQ07_SH102` and `SQ07_SH009` (the last also
   with `--start-silent`) all booted, logged the first `CINE START`, then froze with no further guest log lines
   and an empty AVI. They are not a way to capture the second half.
