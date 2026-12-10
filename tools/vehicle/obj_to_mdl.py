@@ -30,7 +30,9 @@ STUDIO_ZR = 0x0020
 def read_obj(path):
     parts, cur = [], None
     vs, vts, textures = [], [], []
-    for line in open(path):
+    with open(path) as fh:
+        lines = fh.readlines()
+    for line in lines:
         if line.startswith("# texture "):
             textures.append(line[len("# texture "):].strip())
             continue
