@@ -17,6 +17,8 @@ usage: scripts/build-dodgc.sh [options]
   --skip-hlsdk   skip HLSDK archive rebuild (use existing engine OUT/hlsdk-gamecube/dod)
   --play         stamp play-oriented gamecube.cfg with BSP world rendering
   --smoke MAP    lean smoke disc for MAP (e.g. dod_avalanche)
+  --world-render with --smoke: draw the world (gcworldrender)
+  --dumpframes   with --smoke: write frame dumps
   -h, --help     this help
 
 Environment:
@@ -29,6 +31,8 @@ ISO_ONLY=0
 SKIP_HLSDK=0
 PLAY=0
 SMOKE_MAP=""
+WORLD_RENDER=0
+DUMPFRAMES=0
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -36,6 +40,8 @@ while [[ $# -gt 0 ]]; do
 		--iso-only) ISO_ONLY=1 ;;
 		--skip-hlsdk) SKIP_HLSDK=1 ;;
 		--play) PLAY=1 ;;
+		--world-render) WORLD_RENDER=1 ;;
+		--dumpframes) DUMPFRAMES=1 ;;
 		--smoke)
 			SMOKE_MAP="${2:-}"
 			[[ -n "$SMOKE_MAP" ]] || { echo "error: --smoke needs a map name" >&2; exit 2; }
@@ -217,6 +223,8 @@ if (( PLAY )); then
 fi
 if [[ -n "$SMOKE_MAP" ]]; then
 	DISC_ARGS+=(--smoke-map "$SMOKE_MAP")
+	(( WORLD_RENDER )) && DISC_ARGS+=(--world-render)
+	(( DUMPFRAMES )) && DISC_ARGS+=(--probe-dumpframes)
 fi
 
 TMPDIR="$XASH3D_GC_ISO_CACHE" \
