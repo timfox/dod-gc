@@ -8,7 +8,7 @@ OGC_REV=30134d2f98b1c0d65023089b8cd4ac9de3cbe2c7
 FAT_REV=b3f286561f4d2e0495f07af5c0952aba1524cdcd
 [[ -x "$BASE/devkitPPC/bin/powerpc-eabi-gcc" ]] || { echo "missing devkitPPC under $BASE" >&2; exit 1; }
 mkdir -p "$DEST/sources" "$DEST/devkitpro/libogc2/gamecube/lib"
-for entry in devkitPPC tools portlibs; do
+for entry in devkitPPC tools portlibs libogc; do
 	[[ -e "$BASE/$entry" ]] && ln -sfn "$BASE/$entry" "$DEST/devkitpro/$entry"
 done
 checkout() {
