@@ -1277,6 +1277,11 @@ void CHalfLifeDoD::ClientDisconnected( edict_t *pClient )
  * them; a DLL that only knows DM starts gets info_player_deathmatch with the side in v.team (1 Allies, 2 Axis), so that is the
  * fallback. */
 #define DOD_MAX_SPAWNS 128
+/* The round-start spawn points of the DoD maps are plain markers; the SDK has no class for them, so the entity loader dropped them. */
+class CDoDInitialSpawn : public CPointEntity {};
+LINK_ENTITY_TO_CLASS( info_initial_player_allies, CDoDInitialSpawn )
+LINK_ENTITY_TO_CLASS( info_initial_player_axis, CDoDInitialSpawn )
+
 static edict_t *g_spawn_edict[DOD_MAX_SPAWNS];
 static int g_spawn_team[DOD_MAX_SPAWNS];
 static int g_spawn_count;
@@ -1284,24 +1289,24 @@ static int g_spawn_count;
 static void DodGC_LoadSpawns( void )
 {
 	const char *map = STRING( gpGlobals->mapname );
-	static const char *const classes[3] = { "info_player_allies", "info_player_axis", "info_player_deathmatch" };
+	static const char *const classes[5] = { "info_player_allies", "info_player_axis", "info_initial_player_allies", "info_initial_player_axis", "info_player_deathmatch" };
 	edict_t *spot;
 	int i, by_class = 0, allies = 0, axis = 0;
 	if( g_spawn_map[0] && !strcmp( g_spawn_map, map ) )
 		return;
 	strncpy( g_spawn_map, map, sizeof( g_spawn_map ) - 1 );
 	g_spawn_count = 0;
-	for( i = 0; i < 2; i++ ) {
+	for( i = 0; i < 4; i++ ) {
 		spot = NULL;
 		while( g_spawn_count < DOD_MAX_SPAWNS && !FNullEnt( spot = FIND_ENTITY_BY_STRING( spot, "classname", classes[i] ) ) ) {
 			g_spawn_edict[g_spawn_count] = spot;
-			g_spawn_team[g_spawn_count++] = i == 0 ? DOD_TEAM_ALLIES : DOD_TEAM_AXIS;
+			g_spawn_team[g_spawn_count++] = ( i & 1 ) == 0 ? DOD_TEAM_ALLIES : DOD_TEAM_AXIS;
 			by_class = 1;
 		}
 	}
 	if( !by_class ) {
 		spot = NULL;
-		while( g_spawn_count < DOD_MAX_SPAWNS && !FNullEnt( spot = FIND_ENTITY_BY_STRING( spot, "classname", classes[2] ) ) ) {
+		while( g_spawn_count < DOD_MAX_SPAWNS && !FNullEnt( spot = FIND_ENTITY_BY_STRING( spot, "classname", classes[4] ) ) ) {
 			if( spot->v.team != DOD_TEAM_ALLIES && spot->v.team != DOD_TEAM_AXIS )
 				continue;	/* a plain DM start (no side) is nobody's spawn here */
 			g_spawn_edict[g_spawn_count] = spot;

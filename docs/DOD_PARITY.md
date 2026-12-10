@@ -19,7 +19,7 @@ Scan of retail `dod_*.bsp` entity lumps against `gamecube_server_entity_exports.
 | `dod_score_ent` | charlie 2 | Team points; with `score_resetplayerstime` a round win and restart delay | **done**; `score_nextmapdelay` (map change) not implemented | none |
 | `multi_manager` | charlie 15 | Map logic chaining (win managers) | needs engine: dropped by the CapFaces optional-entity filter (xash3d-gc #111 keeps it) | `trigger_relay`, `trigger_auto`, `ambient_generic` still dropped for the edict tip (460) |
 | `dod_location` | caen 21 | Named area for the HUD location text | **missing** | HUD text only |
-| `info_initial_player_axis/allies` | avalanche 16 | Spawn points used at round start | **missing** (falls back to `info_player_*`) | none |
+| `info_initial_player_axis/allies` | avalanche 16 | Spawn points used at round start | **linked** as spawn markers (dod_runtime.cpp) | none |
 | `particle_shooter` | charlie 17, caen 7 | Particle emitter | **missing** | optional: particles are budgeted on GC (24 particles, 8 beams, 8 tempents) |
 | `weapon_piat`, `weapon_fg42`, `weapon_pschreck` (caen) | caen 3+3, charlie 1 | Pickup weapons | **partial** (table covers 14 guns; PIAT/FG42 not in the table) | none |
 | `dod_control_point`, `dod_control_point_master`, `dod_object`, `dod_score_ent`, `dod_trigger_sandbag` | exported | Objectives, scoring, sandbag zones | **partial**: simplified sphere capture instead of the retail brush logic | none |
