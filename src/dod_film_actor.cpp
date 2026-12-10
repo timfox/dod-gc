@@ -20,6 +20,7 @@
 #include "dod_game.h"
 #include "dod_film.h"
 #include "dod_weapons.h"
+#include "studio.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +34,7 @@ public:
 	float m_phase;		/* sequence frame, 0..256 (the gait's, when there is one) */
 	int m_gait;		/* the legs' sequence under an upper-body aim sequence, 0 for none */
 	int m_seq;		/* the cast's named sequence being played (DodFilmKey.seq), 0 for the pose's */
+	int m_hands;		/* what his hands hold (DodFilmHands), -1 before the first key */
 };
 
 static DodFilmCast g_film_cast;
@@ -59,8 +61,22 @@ static int g_film_gun[4][DOD_CLASS_COUNT];
 static int g_film_sidearm[4];	/* the side's pistol is precached: cast.txt "sidearm <team>" */
 /* The vehicles cine/cast.txt asked for ("vehicle <model>" lines): a model can only be set on an
  * entity once it was precached with the map, so a cast's vehicle not on this list is left out. */
-#define DOD_FILM_MAX_VEHICLE_MODELS 4
+#define DOD_FILM_MAX_VEHICLE_MODELS 8	/* tanks, and set pieces: a box on the ground, a chair */
 static char g_film_vehicle[DOD_FILM_MAX_VEHICLE_MODELS][DOD_FILM_NAME];
+/* The held props cine/cast.txt asked for ("prop <name>" lines: models/film/p_<name>.mdl). A key that
+ * holds one that was not precached plays empty handed, never with the gun through the clip. */
+#define DOD_FILM_MAX_PROP_MODELS 16
+static char g_film_prop[DOD_FILM_MAX_PROP_MODELS][DOD_FILM_NAME];
+static string_t g_film_prop_path[DOD_FILM_MAX_PROP_MODELS];	/* its model path, allocated once */
+
+/* The precached model path of a held prop, 0 when it was not precached. */
+static string_t DodFilm_PropModel( const char *name )
+{
+	for( int i = 0; name && i < DOD_FILM_MAX_PROP_MODELS; i++ )
+		if( g_film_prop[i][0] && !strcmp( g_film_prop[i], name ) )
+			return g_film_prop_path[i];
+	return 0;
+}
 
 static int DodFilm_VehiclePrecached( const char *name )
 {
@@ -357,13 +373,61 @@ static void DodFilm_PlaceVehicle( CDodFilmActor *ent, const DodFilmSample *s, fl
 			turret = atan2f( a->aim[1] - origin.y, a->aim[0] - origin.x ) * 57.29578f - s->yaw;
 			turret = fmodf( turret + 540.0f, 360.0f ) - 180.0f;
 		}
-		ent->SetBoneController( 0, turret );
+		/* The byte itself, not SetBoneController: for a -180..180 controller the SDK's wrap (start + 359 <
+		 * end, so it folds into 0..360) turned every angle to the right of the hull into 180..360 and
+		 * clamped it to 255, the gun held straight back (a turret aimed 74-106 degrees right). */
+		ent->pev->controller[0] = (byte)( ( turret + 180.0f ) * ( 255.0f / 360.0f ) + 0.5f );
 	}
 	if( t >= 0.0f )
 		ent->m_phase = fmodf( ent->m_phase + dt * ent->m_flFrameRate, 256.0f );
 	ent->pev->frame = ent->m_phase;
 	ent->pev->framerate = 0.0f;
 	ent->pev->animtime = gpGlobals->time;
+	/* Where the vehicle really is, once a second: a test shot's Panzer was off its path for most of the
+	 * shot and drew tilted at the end, and nothing in the log said where the game had put it. */
+	{
+		/* by the shot's clock: in capture the game's clock runs several times faster than the film's */
+		static int last_sec[DOD_FILM_MAX_ACTORS];
+		const int i = ent->m_actor;
+		const int sec = t < 0.0f ? -1 : (int)t;
+		if( i >= 0 && i < DOD_FILM_MAX_ACTORS && ( sec < 0 || sec != last_sec[i] ) ) {
+			last_sec[i] = sec;
+			/* and what the floor trace under it hits: a tank sat ~20 units under cobbles that the map's
+			 * BSP puts at the keyed height */
+			TraceResult tr;
+			UTIL_TraceLine( Vector( s->origin[0], s->origin[1], s->origin[2] + 24.0f ),
+				Vector( s->origin[0], s->origin[1], s->origin[2] - 320.0f ), ignore_monsters, NULL, &tr );
+			ALERT( at_console, "FILM VEHICLE %s t=%.2f org=(%.0f %.0f %.0f) ang=(%.1f %.1f %.1f) turret=%d abs=(%.0f %.0f %.0f)-(%.0f %.0f %.0f)"
+				" key z %.1f floor %.1f (fraction %.3f, start solid %d, all solid %d, hit %d %s)\n",
+				g_film_cast.actors[i].name, t, origin.x, origin.y, origin.z, ent->pev->angles.x, ent->pev->angles.y,
+				ent->pev->angles.z, ent->pev->controller[0], ent->pev->absmin.x, ent->pev->absmin.y, ent->pev->absmin.z,
+				ent->pev->absmax.x, ent->pev->absmax.y, ent->pev->absmax.z, s->origin[2], tr.vecEndPos.z, tr.flFraction,
+				tr.fStartSolid, tr.fAllSolid, tr.pHit ? ENTINDEX( tr.pHit ) : -1,
+				tr.pHit ? STRING( tr.pHit->v.classname ) : "-" );
+		}
+	}
+}
+
+/* A vehicle's box. The engine gives a studio model no size (SV_SetModel), so a film vehicle's absmin and
+ * absmax were a 2-unit box at its tracks; the GameCube client culls a lean model by that box against the
+ * world's visible leaves, and the ground point under a tank sat in leaves the camera did not see. The
+ * model's own bounds when the game has its header; a Panzer-sized box (obj_to_mdl.py: about 230 units
+ * long) when the lean load left the game without it. */
+static void DodFilm_VehicleSize( CDodFilmActor *ent )
+{
+	const studiohdr_t *hdr = (const studiohdr_t *)GET_MODEL_PTR( ent->edict() );
+	Vector mins( -144.0f, -144.0f, 0.0f ), maxs( 144.0f, 144.0f, 128.0f );
+	if( hdr && hdr->bbmax[0] - hdr->bbmin[0] > 16.0f && hdr->bbmax[2] - hdr->bbmin[2] > 16.0f ) {
+		/* the hull turns with its yaw: a square box as wide as the model is long */
+		float r = 0.0f;
+		for( int k = 0; k < 2; k++ ) {
+			r = fmaxf( r, fabsf( hdr->bbmin[k] ) );
+			r = fmaxf( r, fabsf( hdr->bbmax[k] ) );
+		}
+		mins = Vector( -r, -r, hdr->bbmin[2] );
+		maxs = Vector( r, r, hdr->bbmax[2] );
+	}
+	UTIL_SetSize( ent->pev, mins, maxs );
 }
 
 static void DodFilm_Place( int i, float t, float dt )
@@ -375,6 +439,11 @@ static void DodFilm_Place( int i, float t, float dt )
 	DodFilm_Sample( &g_film_cast.actors[i], t, &s );
 	if( g_film_cast.actors[i].model[0] ) {
 		DodFilm_PlaceVehicle( ent, &s, t, dt );
+		/* a set piece out of its show window (a box not yet put down, one picked up) is not drawn */
+		if( DodFilm_Shown( &g_film_cast.actors[i], t ) )
+			ent->pev->effects &= ~EF_NODRAW;
+		else
+			ent->pev->effects |= EF_NODRAW;
 		return;
 	}
 	s.pose = DodFilm_GaitPose( s.pose, s.moving, s.speed );
@@ -434,20 +503,33 @@ static void DodFilm_Place( int i, float t, float dt )
 		ent->m_gait = ( s.seq || upper >= 0 ) ? gait : 0;
 		ent->m_pose = s.pose;
 		ent->m_seq = s.seq;
-		{
-			/* A bare key's sequence is played empty handed, a pistol key's with the side's pistol (when
-			 * the cast file had it precached); any other puts his own gun back. */
-			const DodFilmActor *who = &g_film_cast.actors[i];
-			const int hands = s.seq ? s.bare : DOD_FILM_HANDS_GUN;
-			const char *gun = hands == DOD_FILM_HANDS_BARE ? NULL
-				: hands == DOD_FILM_HANDS_PISTOL && who->team >= 0 && who->team < 4 && g_film_sidearm[who->team]
-				? DodFilm_Sidearm( who->team )
-				: DodFilm_WeaponModel( who->team, who->player_class > DOD_CLASS_NONE ? who->player_class : DOD_CLASS_RIFLEMAN );
-			ent->pev->weaponmodel = gun ? MAKE_STRING( gun ) : 0;
-		}
 		/* A looping pose starts at the actor's own point in the cycle, so a squad that
 		 * starts walking together does not step in lockstep. One-shot poses start at 0. */
 		ent->m_phase = DodFilm_SampleLoops( &s ) ? DodFilm_ActorPhase( i ) : 0.0f;
+	}
+	/* What his hands hold, set whenever it changes: with a new sequence, or on a key that goes on playing
+	 * the same clip with something else in them (a box taken off the ground halfway through a pick-up). */
+	{
+		/* A bare key's sequence is played empty handed, a pistol key's with the side's pistol (when
+		 * the cast file had it precached); any other puts his own gun back. */
+		const DodFilmActor *who = &g_film_cast.actors[i];
+		const int hands = s.seq ? s.bare : DOD_FILM_HANDS_GUN;
+		if( hands != ent->m_hands ) {
+			ent->m_hands = hands;
+			const char *prop = DodFilm_HandsProp( &g_film_cast, hands );
+			if( prop ) {
+				ent->pev->weaponmodel = DodFilm_PropModel( prop );
+				if( !ent->pev->weaponmodel )
+					ALERT( at_console, "FILM ACTOR %s: prop %s was not precached (cine/cast.txt), empty handed\n",
+						who->name, prop );
+			}
+			const char *gun = prop || hands == DOD_FILM_HANDS_BARE ? NULL
+				: hands == DOD_FILM_HANDS_PISTOL && who->team >= 0 && who->team < 4 && g_film_sidearm[who->team]
+				? DodFilm_Sidearm( who->team )
+				: DodFilm_WeaponModel( who->team, who->player_class > DOD_CLASS_NONE ? who->player_class : DOD_CLASS_RIFLEMAN );
+			if( !prop )
+				ent->pev->weaponmodel = gun ? MAKE_STRING( gun ) : 0;
+		}
 	}
 	/* His soles on the floor under him: the pose's height above it, corrected to his legs' sequence. */
 	{
@@ -783,11 +865,15 @@ static void DodFilm_CastCommand( void )
 			ent->m_actor = i;
 			ent->m_pose = -1;
 			ent->m_seq = 0;
+		ent->m_hands = -1;
+			ent->m_hands = -1;
 			ent->m_gait = 0;
 			ent->m_phase = 0.0f;
+			DodFilm_VehicleSize( ent );
 			g_film_ents[i] = ent;
 			DodFilm_Place( i, gpGlobals->time - g_film_start, 0.0f );
-			ALERT( at_console, "FILM VEHICLE %s: %s\n", a->name, model );
+			ALERT( at_console, "FILM VEHICLE %s: %s, box (%.0f %.0f %.0f)-(%.0f %.0f %.0f)\n", a->name, model,
+				ent->pev->mins.x, ent->pev->mins.y, ent->pev->mins.z, ent->pev->maxs.x, ent->pev->maxs.y, ent->pev->maxs.z );
 			placed++;
 			continue;
 		}
@@ -800,6 +886,7 @@ static void DodFilm_CastCommand( void )
 		ent->m_actor = i;
 		ent->m_pose = -1;
 		ent->m_seq = 0;
+		ent->m_hands = -1;
 		ent->m_gait = 0;
 		ent->m_phase = 0.0f;
 		g_film_ents[i] = ent;
@@ -832,6 +919,8 @@ void DodFilm_Init( void )
 	memset( g_film_gun, 0, sizeof( g_film_gun ) );
 	memset( g_film_sidearm, 0, sizeof( g_film_sidearm ) );
 	memset( g_film_vehicle, 0, sizeof( g_film_vehicle ) );
+	memset( g_film_prop, 0, sizeof( g_film_prop ) );
+	memset( g_film_prop_path, 0, sizeof( g_film_prop_path ) );
 	g_film_fireball = 0;
 	memset( g_film_gibs, 0, sizeof( g_film_gibs ) );
 	memset( g_film_burst, 0, sizeof( g_film_burst ) );
@@ -895,6 +984,33 @@ void DodFilm_Init( void )
 					PRECACHE_MODEL( (char *)STRING( ALLOC_STRING( path ) ) );
 					snprintf( g_film_vehicle[slot], sizeof( g_film_vehicle[slot] ), "%s", vname );
 					ALERT( at_console, "FILM: precached %s for vehicles\n", path );
+				}
+				continue;
+			}
+			if( sscanf( line, "prop %31s", vname ) == 1 ) {
+				int slot = -1;
+				for( int v = 0; v < DOD_FILM_MAX_PROP_MODELS && slot < 0; v++ )
+					if( !g_film_prop[v][0] || !strcmp( g_film_prop[v], vname ) )
+						slot = v;
+				if( slot < 0 ) {
+					ALERT( at_console, "FILM: prop %s left out (%d props at most)\n", vname, DOD_FILM_MAX_PROP_MODELS );
+					continue;
+				}
+				if( !g_film_prop[slot][0] ) {
+					char path[96];
+					int plen = 0;
+					DodFilm_PropPath( vname, path, sizeof( path ) );
+					/* only a prop that is on the disc: a precache of a missing model ends the map */
+					byte *pf = LOAD_FILE_FOR_ME( path, &plen );
+					if( !pf ) {
+						ALERT( at_console, "FILM: prop %s is not on the disc, left out\n", path );
+						continue;
+					}
+					FREE_FILE( pf );
+					g_film_prop_path[slot] = ALLOC_STRING( path );
+					PRECACHE_MODEL( (char *)STRING( g_film_prop_path[slot] ) );
+					snprintf( g_film_prop[slot], sizeof( g_film_prop[slot] ), "%s", vname );
+					ALERT( at_console, "FILM: precached %s for held props (%d bytes)\n", path, plen );
 				}
 				continue;
 			}
