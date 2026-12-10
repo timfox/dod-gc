@@ -153,15 +153,18 @@ def integrate_gc_hud(client: Path) -> None:
 		'\t\t\tfor( m_iGCSelectedSlot = 1; m_iGCSelectedSlot <= 10; ++m_iGCSelectedSlot )\n'
 		'\t\t\t\tif( m_bitsValidSlots & ( 1 << ( m_iGCSelectedSlot - 1 ))) break;\n'
 		'\t\t\tif( m_iGCSelectedSlot > 10 ) m_iGCSelectedSlot = 1;\n')
-	replace_once(menu_cpp,
-		'\t\t\tstrlcpy( menubuf, ptr, Q_min(( sptr - ptr + 1 ), (int)sizeof( menubuf )));\n'
-		'\t\t\tif( menu_ralign )\n',
-		'\t\t\tstrlcpy( menubuf, ptr, Q_min(( sptr - ptr + 1 ), (int)sizeof( menubuf )));\n'
-		'\t\t\tint draw_r = menu_r, draw_g = menu_g, draw_b = menu_b;\n'
-		'\t\t\tif( menubuf[0] >= \'1\' && menubuf[0] <= \'9\' && menubuf[1] == \'.\'\n'
-		'\t\t\t\t&& menubuf[0] - \'0\' == m_iGCSelectedSlot )\n'
-		'\t\t\t{ draw_r = 96; draw_g = 255; draw_b = 128; }\n'
-		'\t\t\tif( menu_ralign )\n')
+	# A later step of this script reshapes the lines after the colour override, so a second run
+	# cannot recognise the whole block: the override itself marks it as applied.
+	if 'int draw_r = menu_r' not in menu_cpp.read_text():
+		replace_once(menu_cpp,
+			'\t\t\tstrlcpy( menubuf, ptr, Q_min(( sptr - ptr + 1 ), (int)sizeof( menubuf )));\n'
+			'\t\t\tif( menu_ralign )\n',
+			'\t\t\tstrlcpy( menubuf, ptr, Q_min(( sptr - ptr + 1 ), (int)sizeof( menubuf )));\n'
+			'\t\t\tint draw_r = menu_r, draw_g = menu_g, draw_b = menu_b;\n'
+			'\t\t\tif( menubuf[0] >= \'1\' && menubuf[0] <= \'9\' && menubuf[1] == \'.\'\n'
+			'\t\t\t\t&& menubuf[0] - \'0\' == m_iGCSelectedSlot )\n'
+			'\t\t\t{ draw_r = 96; draw_g = 255; draw_b = 128; }\n'
+			'\t\t\tif( menu_ralign )\n')
 	menu_text = menu_cpp.read_text()
 	menu_text = menu_text.replace(
 		'\t\t\t\tmenu_x = gHUD.DrawHudStringReverse( menu_x, y, 0, menubuf, menu_r, menu_g, menu_b );\n'
