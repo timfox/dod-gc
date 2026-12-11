@@ -469,6 +469,9 @@ DOD_WEAPON( CDodPschreck, DOD_WEAPON_PSCHRECK, weapon_dod_pschreck )
 LINK_ENTITY_TO_CLASS( weapon_dod_pschreck, CDodPschreck )
 DOD_WEAPON( CDodLuger, DOD_WEAPON_LUGER, weapon_dod_luger )
 LINK_ENTITY_TO_CLASS( weapon_dod_luger, CDodLuger )
+/* The DoD maps place the rocket launchers under their short names; without these the loader logs 'No spawn function' and drops the pickups. */
+LINK_ENTITY_TO_CLASS( weapon_pschreck, CDodPschreck )
+LINK_ENTITY_TO_CLASS( weapon_bazooka, CDodBazooka )
 
 void DodWeapons_PrecacheAll( void )
 {
