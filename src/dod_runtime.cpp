@@ -1281,6 +1281,9 @@ void CHalfLifeDoD::ClientDisconnected( edict_t *pClient )
 class CDoDInitialSpawn : public CPointEntity {};
 LINK_ENTITY_TO_CLASS( info_initial_player_allies, CDoDInitialSpawn )
 LINK_ENTITY_TO_CLASS( info_initial_player_axis, CDoDInitialSpawn )
+/* dod_location marks a named area for the scoreboard text; the SDK has no class for it (119 placed across the maps), so the loader dropped each one. */
+class CDoDLocation : public CPointEntity {};
+LINK_ENTITY_TO_CLASS( dod_location, CDoDLocation )
 
 static edict_t *g_spawn_edict[DOD_MAX_SPAWNS];
 static int g_spawn_team[DOD_MAX_SPAWNS];
