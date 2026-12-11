@@ -1284,6 +1284,9 @@ LINK_ENTITY_TO_CLASS( info_initial_player_axis, CDoDInitialSpawn )
 /* dod_location marks a named area for the scoreboard text; the SDK has no class for it (119 placed across the maps), so the loader dropped each one. */
 class CDoDLocation : public CPointEntity {};
 LINK_ENTITY_TO_CLASS( dod_location, CDoDLocation )
+/* env_rocketshooter is a map-placed rocket emitter (2 placed); it has no SDK class, so the loader dropped it. Inert until the rocket effect is ported. */
+class CDoDRocketShooter : public CPointEntity {};
+LINK_ENTITY_TO_CLASS( env_rocketshooter, CDoDRocketShooter )
 
 static edict_t *g_spawn_edict[DOD_MAX_SPAWNS];
 static int g_spawn_team[DOD_MAX_SPAWNS];
