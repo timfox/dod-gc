@@ -472,6 +472,9 @@ LINK_ENTITY_TO_CLASS( weapon_dod_luger, CDodLuger )
 /* The DoD maps place the rocket launchers under their short names; without these the loader logs 'No spawn function' and drops the pickups. */
 LINK_ENTITY_TO_CLASS( weapon_pschreck, CDodPschreck )
 LINK_ENTITY_TO_CLASS( weapon_bazooka, CDodBazooka )
+/* The PIAT and FG42 share the Bazooka and Kar98k weapon ids (British and paratrooper kits), so their map pickups use those classes. */
+LINK_ENTITY_TO_CLASS( weapon_piat, CDodBazooka )
+LINK_ENTITY_TO_CLASS( weapon_fg42, CDodK98 )
 
 void DodWeapons_PrecacheAll( void )
 {
