@@ -1,0 +1,51 @@
+WIZnet (W5500/W6x00) adapters: wait up to 5 s for Ethernet link before if_config() gives up.
+The retail BBA driver already waits; these read the link once, right after reset.
+
+diff --git a/lwip/netif/w5500if.c b/lwip/netif/w5500if.c
+index 67bac5e..379261e 100644
+--- a/lwip/netif/w5500if.c
++++ b/lwip/netif/w5500if.c
+@@ -32,6 +32,7 @@ distribution.
+ #include <ogc/machine/asm.h>
+ #include <ogc/machine/processor.h>
+ #include <string.h>
++#include <unistd.h>
+ #include "lwip/debug.h"
+ #include "lwip/err.h"
+ #include "lwip/mem.h"
+@@ -625,6 +626,11 @@ static bool W5500_Init(s32 chan, s32 dev, struct w5500if *w5500if)
+ 	err |= !W5500_WriteReg(chan, W5500_S0_IMR, W5500_Sn_IMR_SENDOK | W5500_Sn_IMR_RECV);
+ 	err |= !W5500_WriteReg(chan, W5500_SIMR, W5500_SIMR_S(0));
+ 
++	/* A cable that is plugged in still needs a few seconds after reset to finish
++	 * auto-negotiation. if_config() fails for good when the link is down here. */
++	for (int ms = 0; ms < 5000 && !W5500_GetLinkState(chan); ms += 100)
++		usleep(100 * 1000);
++
+ 	if (W5500_GetLinkState(chan))
+ 		w5500_netif->flags |= NETIF_FLAG_LINK_UP;
+ 	else
+diff --git a/lwip/netif/w6x00if.c b/lwip/netif/w6x00if.c
+index db28c02..cd596ae 100644
+--- a/lwip/netif/w6x00if.c
++++ b/lwip/netif/w6x00if.c
+@@ -32,6 +32,7 @@ distribution.
+ #include <ogc/machine/asm.h>
+ #include <ogc/machine/processor.h>
+ #include <string.h>
++#include <unistd.h>
+ #include "lwip/debug.h"
+ #include "lwip/err.h"
+ #include "lwip/mem.h"
+@@ -1052,6 +1053,11 @@ static bool W6X00_Init(s32 chan, s32 dev, struct w6x00if *w6x00if)
+ 	err |= !W6X00_WriteReg(chan, W6X00_S0_IMR, W6X00_Sn_IMR_SENDOK | W6X00_Sn_IMR_RECV);
+ 	err |= !W6X00_WriteReg(chan, W6X00_SIMR, W6X00_SIMR_S(0));
+ 
++	/* A cable that is plugged in still needs a few seconds after reset to finish
++	 * auto-negotiation. if_config() fails for good when the link is down here. */
++	for (int ms = 0; ms < 5000 && !W6X00_GetLinkState(chan); ms += 100)
++		usleep(100 * 1000);
++
+ 	if (W6X00_GetLinkState(chan))
+ 		w6x00_netif->flags |= NETIF_FLAG_LINK_UP;
+ 	else

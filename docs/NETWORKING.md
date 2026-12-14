@@ -161,3 +161,5 @@ against the other player, and sustained play without disconnects. When writable
 FAT storage is available, network/gameplay breadcrumbs are appended to
 `xash3d/dod/logs/swiss-evidence.txt`. Dolphin cannot prove W5500 detection,
 physical link behavior, Swiss storage coexistence or internet routing.
+
+Step-by-step on-device checks: [HARDWARE_NETWORK_TEST.md](HARDWARE_NETWORK_TEST.md).
