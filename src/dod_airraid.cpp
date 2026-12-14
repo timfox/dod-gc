@@ -20,6 +20,7 @@
  *   ph_airraid 1          the mode on maps with an arena (0 off)
  *   ph_raid_maxplanes 6   planes at once at most (each is one edict)
  *   ph_raid_log 1         console lines for runs, hits, kills and waves (the Dolphin probes read them)
+ *   ph_raid_cards 1       1 = Zero card for every kind, 3 = own card per kind (see the note at the cvar)
  *   ph_raid_autogun 0     probes only: the defender aims at the nearest aircraft and fires
  */
 #include "extdll.h"
@@ -43,6 +44,10 @@ static cvar_t ph_raid_log = { "ph_raid_log", "1", FCVAR_SERVER };
 /* Automated Dolphin probes only (no pad in the capture): the local defender aims at the nearest aircraft in sight and
  * fires the Thompson it holds. Real rounds through the weapon's own Fire(); only the aim and the trigger are scripted. */
 static cvar_t ph_raid_autogun = { "ph_raid_autogun", "0", FCVAR_SERVER };
+/* 1: every kind flies the Zero card (scaled per kind). 3: each kind its own card. In Dolphin the Val and Kate
+ * cards drew as striped garbage once a second card was in use (GX texture slots), so 1 is the default. */
+static cvar_t ph_raid_cards = { "ph_raid_cards", "1", FCVAR_SERVER };
+static bool g_raid_own_cards;	/* set when the arena precaches: own cards only if they were precached */
 
 #define RAID_MAX_PLANES 8
 
@@ -272,7 +277,9 @@ void CPhStrafer::Launch( int kind, int wave )
 	m_accuracy = RaidClampF( 0.35f + 0.08f * w, 0.35f, 0.85f );	/* chance a stream walks onto a player in its lane */
 	m_runs = 2 + wave / 2;
 	pev->health = m_hp;
-	SET_MODEL( ENT( pev ), k->sprite );
+	/* Own card only when the arena precached it (ph_raid_cards 3 at map start). */
+	SET_MODEL( ENT( pev ), g_raid_own_cards
+		? k->sprite : g_kinds[0].sprite );
 	pev->scale = k->scale;
 	pev->frame = 0;
 	UTIL_SetSize( pev, Vector( -150, -150, -40 ), Vector( 150, 150, 48 ) );
@@ -616,8 +623,10 @@ void CPhAirRaidArena::KeyValue( KeyValueData *pkvd )
 
 void CPhAirRaidArena::Precache( void )
 {
+	g_raid_own_cards = CVAR_GET_FLOAT( "ph_raid_cards" ) >= 3.0f;
 	for( int k = 0; k < RAID_KINDS; k++ )
-		PRECACHE_MODEL( (char *)g_kinds[k].sprite );
+		if( k == 0 || g_raid_own_cards )
+			PRECACHE_MODEL( (char *)g_kinds[k].sprite );
 	PRECACHE_SOUND( (char *)RAID_SND_FLYBY );
 	PRECACHE_SOUND( (char *)RAID_SND_GUNS );
 	PRECACHE_SOUND( (char *)RAID_SND_CRASH );
@@ -649,6 +658,7 @@ void DodAirRaid_Init( void )
 		Dod_CvarRegisterKeep( &ph_raid_maxplanes );
 		Dod_CvarRegisterKeep( &ph_raid_log );
 		Dod_CvarRegisterKeep( &ph_raid_autogun );
+		Dod_CvarRegisterKeep( &ph_raid_cards );
 		g_raid.registered = 1;
 	}
 	/* The gamerules are made before the map's entities spawn: the arena fills in after this. */
