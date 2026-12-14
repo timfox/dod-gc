@@ -101,7 +101,7 @@ if (( ! ISO_ONLY )); then
 	# engine default of 392. An explicit XASH_GC_WORLD_SPILL_KIB always wins; maps not listed keep the engine default.
 	if [[ -z "${XASH_GC_WORLD_SPILL_KIB:-}" && -n "${SMOKE_MAP:-}" ]]; then
 		case "$SMOKE_MAP" in
-			dod_escape|dod_donner) export XASH_GC_WORLD_SPILL_KIB=288 ;;
+			dod_escape|dod_donner|dod_anzio) export XASH_GC_WORLD_SPILL_KIB=288 ;;
 		esac
 	fi
 	export XASH_GC_PM_MAX_PHYSENTS="${XASH_GC_PM_MAX_PHYSENTS:-256}"
