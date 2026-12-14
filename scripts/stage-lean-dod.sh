@@ -209,7 +209,7 @@ fi
 if [[ -n "$MAP_NAME" ]]; then
 	stem="${MAP_NAME%.bsp}"
 	bsp=""
-	for cand in "$SRC/maps/${stem}.bsp" "$VALVE/maps/${stem}.bsp"; do
+	for cand in ${DODGC_EXTRA_CONTENT:+"$DODGC_EXTRA_CONTENT/maps/${stem}.bsp"} "$SRC/maps/${stem}.bsp" "$VALVE/maps/${stem}.bsp"; do
 		[[ -f "$cand" ]] && { bsp=$cand; break; }
 	done
 	if [[ -z "$bsp" ]]; then
@@ -642,6 +642,15 @@ fi
 if command -v python3 >/dev/null && [[ -f "$DODGC_ROOT/scripts/bake_gc_loading_plaque.py" ]]; then
 	python3 "$DODGC_ROOT/scripts/bake_gc_loading_plaque.py" "$LEAN" "$LEAN" \
 		|| echo "warning: loading plaque bake failed" >&2
+fi
+
+# Extra content overlay (DODGC_EXTRA_CONTENT): our own maps' sprites, skies and sounds, e.g. the Pearl Harbor
+# air raid's aircraft cards (tools/ph_gameplay/stage_content.sh). Copied last so nothing above prunes it.
+if [[ -n "${DODGC_EXTRA_CONTENT:-}" && -d "$DODGC_EXTRA_CONTENT" ]]; then
+	for sub in sprites media gfx sound models; do
+		[[ -d "$DODGC_EXTRA_CONTENT/$sub" ]] && cp -rf "$DODGC_EXTRA_CONTENT/$sub" "$LEAN/"
+	done
+	echo "staged extra content: $DODGC_EXTRA_CONTENT"
 fi
 
 # Minimal valve basedir sibling (DoD falls back here).

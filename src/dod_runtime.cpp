@@ -16,6 +16,7 @@
 #include "dod_bot.h"
 #include "dod_bots.h"
 #include "dod_mohaa_ents.h"
+#include "dod_airraid.h"
 #include "animation.h"
 #include "pm_defs.h"
 
@@ -559,6 +560,8 @@ static void DodGC_ApplyClass( CBasePlayer *pPlayer, DodClass player_class )
 	{
 		const DodTeam team = DodGC_TeamForPlayer( pPlayer );
 		const DodWeaponDef *weapon = Dod_ClassWeaponDef( team, player_class );
+		/* Pearl Harbor air raid (dod_airraid.cpp): every Allies human defends the tarmac with the Thompson. */
+		weapon = DodAirRaid_PrimaryFor( (int)team, DodBots_IsBot( pPlayer ) ? 1 : 0, weapon );
 		/* A bot has no view: its guns must not precache viewmodels. */
 		DodBots_SetGranting( DodBots_IsBot( pPlayer ) );
 		const DodWeaponDef *sidearm = Dod_ClassSidearmDef( team, player_class );
@@ -674,6 +677,7 @@ CHalfLifeDoD::CHalfLifeDoD()
 	DodGrunts_Init();
 	DodFilm_Init();	/* after the country and paratroopers: they pick the actors' bodies */
 	DodGC_MohaaLevelInit();	/* MOHAA maps: run maps/<map>.scr (nothing happens on DoD maps) */
+	DodAirRaid_Init();	/* before the map entities: info_ph_airraid fills the arena in */
 	Dod_ClearObjectives();
 	round_seconds = CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f;
 	if( round_seconds <= 0.0f )
@@ -2123,6 +2127,7 @@ void CHalfLifeDoD::Think( void )
 	DodFilm_Think();
 	DodGrunts_Think();
 	DodGC_MohaaThink();
+	DodAirRaid_Think();
 	DodGC_SpectatorThink();
 	DodGC_UpdateMovement();
 	DodGC_ManageWeaponBoxes();
