@@ -128,6 +128,21 @@ def revetment(cx, cy, open_side='s', w=320, d=256, h=56, t=40):
             world(a, b, 0, c, e, h, tex)
 
 
+def gun_pit(cx, cy, open_side='n', r=96, h=40, t=24):
+    """Sandbag ring around a manned .30 cal AA gun (ph_aa_gun) on a post; open toward open_side."""
+    tex = 'M_bunkcrete8'
+    sides = {
+        'n': (cx - r, cy + r - t, cx + r, cy + r), 's': (cx - r, cy - r, cx + r, cy - r + t),
+        'w': (cx - r, cy - r + t, cx - r + t, cy + r - t), 'e': (cx + r - t, cy - r + t, cx + r, cy + r - t),
+    }
+    for k, (a, b, c, e) in sides.items():
+        if k != open_side:
+            world(a, b, 0, c, e, h, tex)
+    world(cx - 8, cy - 8, 0, cx + 8, cy + 8, 32, 'M_bunkcrete8')   # pedestal
+    yaw = {'n': 270, 's': 90, 'w': 0, 'e': 180}[open_side]          # the gun faces away from the gap
+    ent('ph_aa_gun', (cx, cy, 40), angles=f'0 {yaw} 0')
+
+
 def crate_stack(x, y, n=2, s=64):
     for i in range(n):
         world(x + i * s, y, 0, x + (i + 1) * s, y + s, s, 'fd_kami9_door')
@@ -219,6 +234,9 @@ def build():
             point_hud_icon_allies=4, point_hud_icon_axis=5, point_hud_icon_neutral=3,
             point_points_for_cap=10, point_pointvalue=1)
     ent('dod_control_point_master', (0, 0, 600), cpm_group='objectives', point_give_delay_time=20)
+    # manned .30 cal AA guns: two in front of the hangars, one by the tower, one at the quay
+    for (x, y, o) in ((-896, 1536, 'n'), (896, 1536, 'n'), (2304, 640, 'n'), (0, -1984, 'n')):
+        gun_pit(x, y, o)
     # the air raid's arena: strafing runs stay inside this radius and under this ceiling
     ent('info_ph_airraid', (0, -256, 0), radius=3700, ceiling=2700, floor=0)
 

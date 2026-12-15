@@ -10,7 +10,7 @@
 +#include <ogc/system.h>
 +void CL_GameCubeEmitRaidSprites( void )
 +{
-+	static cl_entity_t pool[10];
++	static cl_entity_t pool[16];
 +	static int previous_count = -1, previous_seen = -1;
 +	static qboolean raid_cards_loaded;
 +	int count = 0, seen = 0, nosprite = 0, badsprite = 0, rejected = 0;
@@ -33,7 +33,7 @@
 +		if( !SV_IsValidEdict( ed ) || !ed->v.modelindex || FBitSet( ed->v.effects, EF_NODRAW ))
 +			continue;
 +		cn = SV_GetString( ed->v.classname );
-+		if( Q_strcmp( cn, "ph_strafer" ) && Q_strcmp( cn, "film_imposter" ))
++		if( Q_strcmp( cn, "ph_strafer" ) && Q_strcmp( cn, "film_imposter" ) && Q_strcmp( cn, "ph_aa_gun" ))
 +			continue;
 +		/* Load all three aircraft cards together when the first plane shows: a later kind (Val, Kate) loaded
 +		 * mid-raid drew from a stale texture, and loading them at map start lost their alpha test in Dolphin. */
@@ -87,6 +87,103 @@
  void CL_GameCubeLeanEmitBrushEntities( void )
  {
  	static int log_n;
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -883,6 +883,8 @@
+ #if XASH_GAMECUBE
+ void CL_GCHudTextShow( const char *name );
+ void CL_GCHudTextDraw( void );
++void CL_GCHudTextEnsureFont( void );
++cl_font_t *CL_GCCenterPrintFont( void );
+ void CL_GCHudTextClear( void );
+ #endif
+ void NetAPI_CancelAllRequests( void );
+--- a/engine/client/dll_int/cl_game.c
++++ b/engine/client/dll_int/cl_game.c
+@@ -369,9 +369,28 @@
+ print centerscreen message
+ =============
+ */
++#if XASH_GAMECUBE
++/* The lean GameCube route has no console font loaded, so svc_centerprint
++ * (the game's centre prints) never drew. Fall back to the HudText credits
++ * font, which that route keeps for env_message titles. */
++cl_font_t *CL_GCCenterPrintFont( void )
++{
++	cl_font_t *font = Con_GetCurFont();
++
++	if( font && font->valid )
++		return font;
++	CL_GCHudTextEnsureFont();
++	return cls.creditsFont.valid ? &cls.creditsFont : font;
++}
++#endif
++
+ void CL_CenterPrint( const char *text, float y )
+ {
++#if XASH_GAMECUBE
++	cl_font_t *font = CL_GCCenterPrintFont();
++#else
+ 	cl_font_t *font = Con_GetCurFont();
++#endif
+ 
+ 	if( COM_StringEmptyOrNULL( text ) || !font || !font->valid )
+ 		return;
+@@ -562,7 +581,11 @@
+ */
+ void CL_DrawCenterPrint( void )
+ {
++#if XASH_GAMECUBE
++	cl_font_t *font = CL_GCCenterPrintFont();
++#else
+ 	cl_font_t *font = Con_GetCurFont();
++#endif
+ 	byte	line[MAX_LINELENGTH];
+ 	int	charHeight;
+ 
+@@ -581,6 +604,18 @@
+ 	char *pText = clgame.centerPrint.message;
+ 
+ 	CL_DrawCharacterLen( font, 0, NULL, &charHeight );
++#if XASH_GAMECUBE
++	if( !font || !font->valid )
++		return;
++	{
++		/* a dark backing so the text reads over sky and water */
++		float bx = (float)CL_AdjustXPos( -1, clgame.centerPrint.totalWidth, clgame.centerPrint.totalWidth ) - 6.0f;
++		float by = (float)y - 3.0f, bw = (float)clgame.centerPrint.totalWidth + 12.0f;
++		float bh = (float)( clgame.centerPrint.lines * charHeight ) + 6.0f;
++
++		ref.dllFuncs.FillRGBA( kRenderTransTexture, bx, by, bw, bh, 0, 0, 0, 140 );
++	}
++#endif
+ 	CL_SetFontRendermode( font );
+ 	CL_SetFontColor( font, colorDefault );
+ 	for( int i = 0; i < clgame.centerPrint.lines; i++ )
+--- a/engine/client/titles.c
++++ b/engine/client/titles.c
+@@ -536,7 +536,7 @@
+ 		|| tex == ref.dllFuncs.GL_FindTexture( "#gc_aram_hudfont" ));
+ }
+ 
+-static void CL_GCHudTextEnsureFont( void )
++void CL_GCHudTextEnsureFont( void )
+ {
+ 	cl_font_t *font = &cls.creditsFont;
+ 	static double next_retry;
+--- a/engine/platform/gamecube/mem_gamecube.c
++++ b/engine/platform/gamecube/mem_gamecube.c
+@@ -1376,6 +1376,10 @@
+  * return the size a map load may use. */
+ size_t GC_TexRegionNoteArena( byte *base, size_t capacity )
+ {
++	/* The region grows down from base + capacity in 32-byte steps, so its top must be 32-byte aligned: GX reads
++	 * texels (CMPR sprite frames, skins) at 32-byte addresses. An arena ending 8 bytes past a boundary put every
++	 * block 8 bytes off and the Pearl Harbor Val and Kate cards drew as stripes of the neighbouring bytes. */
++	capacity -= (size_t)(((uintptr_t)base + capacity ) & 31u );
+ 	gc_texreg_base = base;
+ 	gc_texreg_cap = capacity;
+ 	if( gc_texreg_bytes > capacity )
 --- a/engine/platform/gamecube/vid_gamecube.c
 +++ b/engine/platform/gamecube/vid_gamecube.c
 @@ -18099,6 +18099,11 @@
@@ -101,3 +198,43 @@
  		GC_ProfMark( "render: lean entity emit" );
  		ref.dllFuncs.GL_RenderFrame( &rvp );
  		GC_ProfMark( "render: GL_RenderFrame after world" );
+--- a/ref/gx/r_sprite.c
++++ b/ref/gx/r_sprite.c
+@@ -29,6 +29,7 @@
+ ================
+ */
+ #if XASH_GAMECUBE
++#include <ogc/system.h>
+ /* Set while a sprite must darken the frame instead of blending over it
+  * (read by R_GXEffectsTriBegin, r_gx_world.c). */
+ qboolean r_gx_effects_darken;
+@@ -314,6 +315,29 @@
+ 	else
+ #endif
+ 	_TriColor4f( color[0], color[1], color[2], tr.blend );
++#if XASH_GAMECUBE
++	/* Pearl Harbor air raid probe: one line per aircraft card texture as first drawn. */
++	if( model->name[0] && Q_stristr( model->name, "ph_aircraft_" ))
++	{
++		static unsigned logged[48];
++		static int nlogged;
++		int li;
++
++		for( li = 0; li < nlogged && logged[li] != (unsigned)frame->gl_texturenum; li++ )
++			;
++		if( li == nlogged && nlogged < 48 )
++		{
++			image_t *img = R_GetTexture( frame->gl_texturenum );
++
++			logged[nlogged++] = (unsigned)frame->gl_texturenum;
++			SYS_Report( "Xash3D GameCube: raid card tex %s fr=%.0f tex=%d img=%s %dx%d px=%p native=%d cmpr=%d packed=%p aram=%u\n",
++				model->name, e->curstate.frame, frame->gl_texturenum, img ? img->name : "?",
++				img ? img->width : 0, img ? img->height : 0, img ? (void *)img->pixels[0] : NULL,
++				img ? img->gc_gx_native : -1, img ? img->gc_gx_cmpr : -1, img ? img->gc_packed : NULL,
++				img ? img->gc_packed_aram : 0 );
++		}
++	}
++#endif
+ 	GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
+ 	R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
+ 

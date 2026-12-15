@@ -20,8 +20,15 @@
  *   ph_airraid 1          the mode on maps with an arena (0 off)
  *   ph_raid_maxplanes 6   planes at once at most (each is one edict)
  *   ph_raid_log 1         console lines for runs, hits, kills and waves (the Dolphin probes read them)
- *   ph_raid_cards 1       1 = Zero card for every kind, 3 = own card per kind (see the note at the cvar)
- *   ph_raid_autogun 0     probes only: the defender aims at the nearest aircraft and fires
+ *   ph_raid_cards 3       3 = own card per kind, 1 = the Zero card for every kind
+ *   ph_raid_autogun 0     probes only: 1 the defender aims the Thompson at the nearest aircraft and fires,
+ *                         2 he takes the nearest ph_aa_gun and fires that
+ *   ph_raid_waves 8       waves in a raid (0: endless); then the score screen, and a new raid after 20 s
+ *   ph_raid_startwave 1   probes: the first wave of a raid
+ *   ph_raid_tracers 0     TE_TRACER streaks for guns and strafing (off: the GameCube draws them as dark quads)
+ *   ph_probe_cpwalk 0     probes, with ph_airraid 0: set the human down on each control point in turn
+ * Maps: dod_ph_hickam (tools/ph_gameplay/build_hickam_map.py) and dod_ph_battleshiprow (the film's Battleship Row
+ * stage, tools/ph_gameplay/build_battleshiprow_map.py). ph_aa_gun entities are manned .50 cal AA guns.
  */
 #include "extdll.h"
 #include "util.h"
@@ -44,10 +51,14 @@ static cvar_t ph_raid_log = { "ph_raid_log", "1", FCVAR_SERVER };
 /* Automated Dolphin probes only (no pad in the capture): the local defender aims at the nearest aircraft in sight and
  * fires the Thompson it holds. Real rounds through the weapon's own Fire(); only the aim and the trigger are scripted. */
 static cvar_t ph_raid_autogun = { "ph_raid_autogun", "0", FCVAR_SERVER };
-/* 1: every kind flies the Zero card (scaled per kind). 3: each kind its own card. In Dolphin the Val and Kate
- * cards drew as striped garbage once a second card was in use (GX texture slots), so 1 is the default. */
-static cvar_t ph_raid_cards = { "ph_raid_cards", "1", FCVAR_SERVER };
-static bool g_raid_own_cards;	/* set when the arena precaches: own cards only if they were precached */
+/* 3: each kind its own card. 1: every kind flies the Zero card (scaled per kind), the fallback for an engine
+ * without the texture-region alignment fix (there the Val and Kate cards drew as striped garbage). */
+static cvar_t ph_raid_cards = { "ph_raid_cards", "3", FCVAR_SERVER };
+/* A raid is ph_raid_waves waves (0: endless). After the last wave the score screen shows, then a new raid starts. */
+static cvar_t ph_raid_waves = { "ph_raid_waves", "8", FCVAR_SERVER };
+static cvar_t ph_raid_startwave = { "ph_raid_startwave", "1", FCVAR_SERVER };	/* probes: begin at this wave */
+static cvar_t ph_probe_cpwalk = { "ph_probe_cpwalk", "0", FCVAR_SERVER };
+static cvar_t ph_raid_tracers = { "ph_raid_tracers", "0", FCVAR_SERVER };
 
 #define RAID_MAX_PLANES 8
 
@@ -82,7 +93,7 @@ struct RaidArena {
 	float radius, ceiling, floor;
 };
 
-enum RaidPhase { RAID_WAIT_PLAYER = 0, RAID_INTERMISSION, RAID_WAVE };
+enum RaidPhase { RAID_WAIT_PLAYER = 0, RAID_INTERMISSION, RAID_WAVE, RAID_OVER };
 
 static struct {
 	RaidArena arena;
@@ -91,10 +102,12 @@ static struct {
 	int to_spawn;		/* planes of this wave still to launch */
 	float next_spawn, next_phase, wave_end;
 	int downed_total, downed_wave, launched_wave;
+	int launched_total, deaths;		/* this raid: planes sent, defenders killed */
+	unsigned char was_alive[33];		/* per client: alive last think, for counting deaths */
 	EHANDLE planes[RAID_MAX_PLANES];
 	int registered;
 	int precached;
-	float next_status;
+	float next_status, next_score;
 } g_raid;
 
 static int RaidLog( void )
@@ -139,6 +152,24 @@ static int RaidTargets( CBasePlayer **out, int max )
 	return n;
 }
 
+/* Centre prints go out as the engine's own svc_centerprint: the lean GameCube client HUD swallows the TextMsg
+ * user message (cl_dll/hud.cpp GC_MsgFunc_Presentation), but the engine draws svc_centerprint itself. */
+static void RaidCenter( CBasePlayer *pl, const char *text )
+{
+	if( pl && pl->edict() && !FNullEnt( pl->edict() ))
+		CLIENT_PRINTF( pl->edict(), print_center, text );
+}
+
+static void RaidCenterAll( const char *text )
+{
+	for( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pl = (CBasePlayer *)UTIL_PlayerByIndex( i );
+		if( pl && pl->IsNetClient( ))
+			RaidCenter( pl, text );
+	}
+}
+
 static void RaidSmoke( const Vector &o, int scale, int rate )
 {
 	MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, o );
@@ -168,6 +199,9 @@ static void RaidExplosion( const Vector &o, int scale )
 
 static void RaidTracer( const Vector &a, const Vector &b )
 {
+	/* off by default: the GameCube renderer draws a TE_TRACER as a dark flat quad (seen in Dolphin, 2026-12-15) */
+	if( CVAR_GET_FLOAT( "ph_raid_tracers" ) == 0.0f )
+		return;
 	MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, a );
 		WRITE_BYTE( TE_TRACER );
 		WRITE_COORD( a.x );
@@ -277,8 +311,8 @@ void CPhStrafer::Launch( int kind, int wave )
 	m_accuracy = RaidClampF( 0.35f + 0.08f * w, 0.35f, 0.85f );	/* chance a stream walks onto a player in its lane */
 	m_runs = 2 + wave / 2;
 	pev->health = m_hp;
-	/* Own card only when the arena precached it (ph_raid_cards 3 at map start). */
-	SET_MODEL( ENT( pev ), g_raid_own_cards
+	/* ph_raid_cards 3: each kind its own card; else the Zero card scaled per kind. */
+	SET_MODEL( ENT( pev ), CVAR_GET_FLOAT( "ph_raid_cards" ) >= 3.0f
 		? k->sprite : g_kinds[0].sprite );
 	pev->scale = k->scale;
 	pev->frame = 0;
@@ -572,7 +606,7 @@ void CPhStrafer::Down( entvars_t *pevAttacker )
 		by->AddPoints( 1, FALSE );
 		m_killer = by;
 	}
-	UTIL_ClientPrintAll( HUD_PRINTCENTER, UTIL_VarArgs( "%s shot down!\nPlanes down: %d   Wave %d", g_kinds[m_kind].name,
+	RaidCenterAll( UTIL_VarArgs( "%s shot down!\nPlanes down: %d   Wave %d", g_kinds[m_kind].name,
 		g_raid.downed_total, g_raid.wave ) );
 	EMIT_SOUND_DYN( ENT( pev ), CHAN_BODY, RAID_SND_CRASH, 1.0f, 0.2f, 0, 100 );
 	ALERT( at_console, "AIRRAID KILL %s #%d shot down by %s at (%.0f %.0f %.0f); planes down %d (wave %d: %d)\n",
@@ -623,10 +657,9 @@ void CPhAirRaidArena::KeyValue( KeyValueData *pkvd )
 
 void CPhAirRaidArena::Precache( void )
 {
-	g_raid_own_cards = CVAR_GET_FLOAT( "ph_raid_cards" ) >= 3.0f;
+	/* listenserver.cfg runs after map precache, so the card choice is read per plane, not here. */
 	for( int k = 0; k < RAID_KINDS; k++ )
-		if( k == 0 || g_raid_own_cards )
-			PRECACHE_MODEL( (char *)g_kinds[k].sprite );
+		PRECACHE_MODEL( (char *)g_kinds[k].sprite );
 	PRECACHE_SOUND( (char *)RAID_SND_FLYBY );
 	PRECACHE_SOUND( (char *)RAID_SND_GUNS );
 	PRECACHE_SOUND( (char *)RAID_SND_CRASH );
@@ -650,6 +683,260 @@ void CPhAirRaidArena::Spawn( void )
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
+/* ph_aa_gun: a manned .50 cal AA gun (the project's M2 Browning capture as an 8-view card) in a sandbag pit. +use at the gun takes it, +use
+ * again leaves it. While manned the gunner stands behind it, frozen; the gun turns with his aim and +attack fires
+ * long tracer bursts that reach the aircraft. Sustained fire overheats it for a few seconds. */
+
+#define AA_MODEL "sprites/ph_m2_aa_8dir.spr"	/* tools/ph_gameplay/build_aa_gun_sprite.py: 128 px = 97.6 units */
+#define AA_SCALE 0.76f
+#define AA_CARD_DROP 14.0f			/* map origin is 40 above the floor; the card's ground is 26 below its centre */
+#define AA_VIEWMODEL "models/v_30cal.mdl"	/* what the gunner sees: DoD has no first-person M2, the .30 cal is closest */
+static const char *const AA_SND_FIRE = "ph/aa30cal.wav";
+static const char *const AA_SND_HOT = "ph/aa_overheat.wav";
+#define AA_MAX_GUNS 8
+
+class CPhAAGun : public CBaseEntity
+{
+public:
+	void Spawn( void );
+	void Precache( void );
+	int ObjectCaps( void ) { return ( CBaseEntity::ObjectCaps() & ~FCAP_ACROSS_TRANSITION ) | FCAP_IMPULSE_USE; }
+	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+	void Mount( CBasePlayer *pl );
+	void Dismount( void );
+	void Frame( float now );
+	CBasePlayer *Gunner( void ) { return (CBasePlayer *)(CBaseEntity *)m_gunner; }
+
+	EHANDLE m_gunner;
+	int m_autoFire;		/* probes: fire without a pad */
+private:
+	void Shoot( CBasePlayer *pl, float now );
+	float m_nextShot, m_heat, m_cooledAt, m_mountedAt, m_leftAt;
+	int m_shots, m_useHeld;
+	string_t m_viewmodel;
+};
+
+LINK_ENTITY_TO_CLASS( ph_aa_gun, CPhAAGun )
+
+static EHANDLE g_aa_guns[AA_MAX_GUNS];
+
+void CPhAAGun::Precache( void )
+{
+	PRECACHE_MODEL( (char *)AA_MODEL );
+	PRECACHE_MODEL( (char *)AA_VIEWMODEL );
+	PRECACHE_SOUND( (char *)AA_SND_FIRE );
+	PRECACHE_SOUND( (char *)AA_SND_HOT );
+}
+
+void CPhAAGun::Spawn( void )
+{
+	Precache();
+	pev->movetype = MOVETYPE_NONE;
+	pev->solid = SOLID_BBOX;
+	SET_MODEL( ENT( pev ), AA_MODEL );
+	pev->scale = AA_SCALE;
+	pev->rendermode = kRenderTransAlpha;
+	pev->renderamt = 255;
+	pev->origin.z -= AA_CARD_DROP;
+	UTIL_SetSize( pev, Vector( -24, -24, -26 ), Vector( 24, 24, 26 ) );
+	UTIL_SetOrigin( pev, pev->origin );
+	pev->angles.x = 0.0f;
+	m_gunner = NULL;
+	m_nextShot = m_heat = m_cooledAt = m_mountedAt = m_leftAt = 0.0f;
+	m_shots = m_useHeld = 0;
+	m_autoFire = 0;
+	for( int i = 0; i < AA_MAX_GUNS; i++ ) {
+		if( !(CBaseEntity *)g_aa_guns[i] ) {
+			g_aa_guns[i] = this;
+			break;
+		}
+	}
+	ALERT( at_console, "AIRRAID AA gun at (%.0f %.0f %.0f)\n", pev->origin.x, pev->origin.y, pev->origin.z );
+}
+
+void CPhAAGun::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+{
+	if( !pActivator || !pActivator->IsPlayer() )
+		return;
+	CBasePlayer *pl = (CBasePlayer *)pActivator;
+	if( Gunner() == pl ) {
+		if( gpGlobals->time - m_mountedAt > 0.5f )
+			Dismount();
+		return;
+	}
+	if( Gunner() || !pl->IsAlive() || gpGlobals->time - m_leftAt < 0.75f )
+		return;
+	Mount( pl );
+}
+
+void CPhAAGun::Mount( CBasePlayer *pl )
+{
+	m_gunner = pl;
+	m_mountedAt = gpGlobals->time;
+	m_useHeld = 1;		/* the press that mounted does not also dismount */
+	m_viewmodel = pl->pev->viewmodel;
+	/* stand behind the gun, facing where it points */
+	UTIL_MakeVectors( Vector( 0, pev->angles.y, 0 ) );
+	Vector stand = pev->origin - gpGlobals->v_forward * 40.0f;
+	stand.z = pev->origin.z + AA_CARD_DROP - 40.0f + 37.0f;	/* standing on the pit floor */
+	UTIL_SetOrigin( pl->pev, stand );
+	pl->pev->velocity = g_vecZero;
+	pl->EnableControl( FALSE );
+	/* the world model right under the gunner's eye drew as a dark slab: he sees the first-person gun instead */
+	pev->effects |= EF_NODRAW;
+	pl->pev->viewmodel = MAKE_STRING( AA_VIEWMODEL );
+	RaidCenter( pl, ".50 cal AA gun\nFire at the aircraft. Use to leave the gun." );
+	ALERT( at_console, "AIRRAID AA MOUNT %s on gun #%d\n", STRING( pl->pev->netname ), entindex() );
+}
+
+void CPhAAGun::Dismount( void )
+{
+	CBasePlayer *pl = Gunner();
+	if( pl ) {
+		pl->EnableControl( TRUE );
+		pl->pev->viewmodel = m_viewmodel;
+		ALERT( at_console, "AIRRAID AA LEAVE %s, %d rounds fired\n", STRING( pl->pev->netname ), m_shots );
+	}
+	m_gunner = NULL;
+	m_autoFire = 0;
+	m_leftAt = gpGlobals->time;
+	pev->effects &= ~EF_NODRAW;
+	pev->angles.x = 0.0f;
+}
+
+void CPhAAGun::Shoot( CBasePlayer *pl, float now )
+{
+	UTIL_MakeVectors( pl->pev->v_angle );
+	const Vector fwd = gpGlobals->v_forward;
+	const Vector muzzle = pev->origin + Vector( 0, 0, 14 + AA_CARD_DROP ) + fwd * 36.0f;
+	/* a little dispersion: about 1 degree */
+	const Vector dir = ( fwd + gpGlobals->v_right * RANDOM_FLOAT( -0.012f, 0.012f )
+		+ gpGlobals->v_up * RANDOM_FLOAT( -0.012f, 0.012f ) ).Normalize();
+	TraceResult tr;
+	UTIL_TraceLine( muzzle, muzzle + dir * 7000.0f, dont_ignore_monsters, ENT( pl->pev ), &tr );
+	m_shots++;
+	if( ( m_shots & 1 ) == 0 )
+		RaidTracer( muzzle, tr.vecEndPos );
+	if( m_shots % 3 == 1 )
+		EMIT_SOUND_DYN( ENT( pev ), CHAN_WEAPON, AA_SND_FIRE, 1.0f, ATTN_NORM, 0, RANDOM_LONG( 96, 104 ) );
+	CBaseEntity *hit = tr.pHit ? CBaseEntity::Instance( tr.pHit ) : NULL;
+	if( hit && hit->pev->takedamage != DAMAGE_NO ) {
+		ClearMultiDamage();
+		hit->TraceAttack( pl->pev, 30.0f, dir, &tr, DMG_BULLET );	/* .50 BMG */
+		ApplyMultiDamage( pev, pl->pev );
+	}
+	/* recoil kick */
+	pl->pev->punchangle.x -= RANDOM_FLOAT( 0.4f, 0.9f );
+}
+
+void CPhAAGun::Frame( float now )
+{
+	CBasePlayer *pl = Gunner();
+	if( !pl )
+		return;
+	if( !pl->IsAlive() || pl->IsObserver() ) {
+		Dismount();
+		return;
+	}
+	/* +use again leaves the gun (PlayerUse's view cone misses it while he looks up at the sky) */
+	const int use = ( pl->pev->button & IN_USE ) ? 1 : 0;
+	if( use && !m_useHeld && now - m_mountedAt > 0.5f ) {
+		Dismount();
+		return;
+	}
+	m_useHeld = use;
+	/* hold the gunner in place; the gun follows his aim (studio pitch is negated) */
+	pl->pev->velocity = g_vecZero;
+	pev->angles = Vector( 0, pl->pev->v_angle.y, 0 );	/* the card turns with the gunner */
+	/* the .30 cal in view, not the Thompson, and the Thompson cannot fire */
+	pl->pev->viewmodel = MAKE_STRING( AA_VIEWMODEL );
+	if( pl->m_pActiveItem ) {
+		CBasePlayerWeapon *w = (CBasePlayerWeapon *)pl->m_pActiveItem->GetWeaponPtr();
+		if( w ) {
+			w->m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.3f;
+			w->m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.3f;
+		}
+	}
+	/* heat: about 7 s of continuous fire, then 3 s to cool */
+	if( now < m_cooledAt )
+		return;
+	const int trigger = ( pl->pev->button & IN_ATTACK ) || m_autoFire;
+	if( !trigger ) {
+		m_heat = m_heat > 0.0f ? m_heat - gpGlobals->frametime * 0.5f : 0.0f;
+		return;
+	}
+	if( now >= m_nextShot ) {
+		m_nextShot = now + 0.11f;		/* about 550 rounds a minute, the M2's rate */
+		m_heat += 0.11f / 7.0f;
+		Shoot( pl, now );
+		if( m_heat >= 1.0f ) {
+			m_heat = 0.0f;
+			m_cooledAt = now + 3.0f;
+			EMIT_SOUND_DYN( ENT( pev ), CHAN_ITEM, AA_SND_HOT, 1.0f, ATTN_NORM, 0, 100 );
+			RaidCenter( pl, "Barrel overheated!" );
+			ALERT( at_console, "AIRRAID AA OVERHEAT gun #%d after %d rounds\n", entindex(), m_shots );
+		}
+	}
+}
+
+static void RaidGunsFrame( float now )
+{
+	for( int i = 0; i < AA_MAX_GUNS; i++ ) {
+		CPhAAGun *g = (CPhAAGun *)(CBaseEntity *)g_aa_guns[i];
+		if( g )
+			g->Frame( now );
+	}
+}
+
+/* Probes (ph_raid_autogun 2): put the defender on the nearest free gun and fire it at the nearest aircraft. */
+static int RaidAutoGunner( CBasePlayer *pl )
+{
+	CPhAAGun *mine = NULL, *nearest = NULL;
+	float best = 1.0e9f;
+	for( int i = 0; i < AA_MAX_GUNS; i++ ) {
+		CPhAAGun *g = (CPhAAGun *)(CBaseEntity *)g_aa_guns[i];
+		if( !g )
+			continue;
+		if( g->Gunner() == pl )
+			mine = g;
+		const float d = ( g->pev->origin - pl->pev->origin ).Length();
+		if( !g->Gunner() && d < best ) {
+			best = d;
+			nearest = g;
+		}
+	}
+	if( !mine && nearest ) {
+		nearest->Mount( pl );
+		mine = nearest;
+	}
+	if( !mine )
+		return 0;
+	const Vector eye = pl->pev->origin + pl->pev->view_ofs;
+	CPhStrafer *target = NULL;
+	float best_d = 5000.0f;
+	for( int k = 0; k < RAID_MAX_PLANES; k++ ) {
+		CPhStrafer *p = (CPhStrafer *)(CBaseEntity *)g_raid.planes[k];
+		if( !p || !p->Flying() )
+			continue;
+		const float d = ( p->pev->origin - eye ).Length();
+		if( d < best_d ) {
+			best_d = d;
+			target = p;
+		}
+	}
+	mine->m_autoFire = 0;
+	if( !target )
+		return 1;
+	Vector ang = UTIL_VecToAngles( target->pev->origin + target->pev->velocity * ( best_d / 9000.0f ) - eye );
+	ang.x = -ang.x;
+	pl->pev->v_angle = ang;
+	pl->pev->angles = ang;
+	pl->pev->fixangle = TRUE;
+	mine->m_autoFire = best_d < 4200.0f;
+	return 1;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
 
 void DodAirRaid_Init( void )
 {
@@ -659,6 +946,10 @@ void DodAirRaid_Init( void )
 		Dod_CvarRegisterKeep( &ph_raid_log );
 		Dod_CvarRegisterKeep( &ph_raid_autogun );
 		Dod_CvarRegisterKeep( &ph_raid_cards );
+		Dod_CvarRegisterKeep( &ph_raid_waves );
+		Dod_CvarRegisterKeep( &ph_raid_startwave );
+		Dod_CvarRegisterKeep( &ph_probe_cpwalk );
+		Dod_CvarRegisterKeep( &ph_raid_tracers );
 		g_raid.registered = 1;
 	}
 	/* The gamerules are made before the map's entities spawn: the arena fills in after this. */
@@ -668,6 +959,8 @@ void DodAirRaid_Init( void )
 	g_raid.wave = 0;
 	g_raid.to_spawn = 0;
 	g_raid.downed_total = g_raid.downed_wave = g_raid.launched_wave = 0;
+	g_raid.launched_total = g_raid.deaths = 0;
+	memset( g_raid.was_alive, 0, sizeof( g_raid.was_alive ) );
 	g_raid.next_spawn = g_raid.next_phase = g_raid.wave_end = g_raid.next_status = 0.0f;
 	for( int i = 0; i < RAID_MAX_PLANES; i++ )
 		g_raid.planes[i] = NULL;
@@ -733,6 +1026,7 @@ static void RaidLaunch( void )
 	p->Launch( RaidKindFor( g_raid.wave, g_raid.launched_wave ), g_raid.wave );
 	g_raid.planes[slot] = p;
 	g_raid.launched_wave++;
+	g_raid.launched_total++;
 }
 
 static void RaidAutogun( CBasePlayer **people, int count )
@@ -784,8 +1078,80 @@ static void RaidAutogun( CBasePlayer **people, int count )
 	}
 }
 
+/* Defenders killed this raid: a client alive last think and dead now. */
+static void RaidCountDeaths( void )
+{
+	for( int i = 1; i <= gpGlobals->maxClients && i < 33; i++ ) {
+		CBasePlayer *p = (CBasePlayer *)UTIL_PlayerByIndex( i );
+		const unsigned char alive = ( p && p->IsPlayer() && p->IsAlive() && !p->IsObserver()
+			&& DodGC_PlayerTeam( p ) == DOD_TEAM_ALLIES ) ? 1 : 0;
+		if( g_raid.was_alive[i] && !alive && p && !p->IsObserver() && g_raid.phase != RAID_WAIT_PLAYER ) {
+			g_raid.deaths++;
+			ALERT( at_console, "AIRRAID DEFENDER DOWN %s (%d this raid)\n", STRING( p->pev->netname ), g_raid.deaths );
+		}
+		g_raid.was_alive[i] = alive;
+	}
+}
+
+static const char *RaidRating( void )
+{
+	const float share = g_raid.launched_total > 0 ? (float)g_raid.downed_total / (float)g_raid.launched_total : 0.0f;
+	if( share >= 0.75f && g_raid.deaths == 0 ) return "Navy Cross";
+	if( share >= 0.5f ) return "Silver Star";
+	if( share >= 0.25f ) return "Bronze Star";
+	return "Purple Heart";
+}
+
+static void RaidScoreScreen( void )
+{
+	RaidCenterAll( UTIL_VarArgs(
+		"THE RAID IS OVER\n\nWaves survived: %d\nPlanes shot down: %d of %d\nTimes killed: %d\n\n%s",
+		g_raid.wave, g_raid.downed_total, g_raid.launched_total, g_raid.deaths, RaidRating() ) );
+}
+
+static void RaidOver( float now )
+{
+	g_raid.phase = RAID_OVER;
+	g_raid.next_phase = now + 20.0f;
+	g_raid.next_score = now + 2.0f;
+	RaidScoreScreen();
+	ALERT( at_console, "AIRRAID OVER: %d waves, %d of %d planes down, %d defender deaths, %s\n", g_raid.wave,
+		g_raid.downed_total, g_raid.launched_total, g_raid.deaths, RaidRating() );
+}
+
+/* Probe only (ph_probe_cpwalk 1, objective play with ph_airraid 0): a headless Dolphin run has no pad, so every
+ * 12 s the human is set down on the next dod_control_point and stands in its capture sphere. */
+static void ProbeControlPointWalk( float now )
+{
+	static float next;
+	static int index;
+	if( now < next - 60.0f )
+		next = 0.0f;	/* a new map: the clock restarted */
+	if( now < next )
+		return;
+	next = now + 12.0f;
+	CBasePlayer *pl = (CBasePlayer *)UTIL_PlayerByIndex( 1 );
+	if( !pl || !pl->IsAlive() || pl->IsObserver() || DodGC_PlayerTeam( pl ) == 0 )
+		return;
+	CBaseEntity *points[8];
+	int n = 0;
+	CBaseEntity *e = NULL;
+	while( n < 8 && ( e = UTIL_FindEntityByClassname( e, "dod_control_point" )) != NULL )
+		points[n++] = e;
+	if( !n )
+		return;
+	CBaseEntity *cp = points[index++ % n];
+	Vector to = cp->pev->origin + Vector( 48, 0, 40 );
+	UTIL_SetOrigin( pl->pev, to );
+	pl->pev->velocity = g_vecZero;
+	ALERT( at_console, "AIRRAID PROBE at control point %s (%.0f %.0f %.0f), team %d\n", STRING( cp->pev->targetname ),
+		to.x, to.y, to.z, DodGC_PlayerTeam( pl ) );
+}
+
 void DodAirRaid_Think( void )
 {
+	if( CVAR_GET_FLOAT( "ph_probe_cpwalk" ) != 0.0f && !DodAirRaid_Active() )
+		ProbeControlPointWalk( gpGlobals->time );
 	if( !DodAirRaid_Active() )
 		return;
 	const float now = gpGlobals->time;
@@ -801,7 +1167,11 @@ void DodAirRaid_Think( void )
 		if( people > 0 ) {
 			g_raid.phase = RAID_INTERMISSION;
 			g_raid.next_phase = now + 5.0f;
-			UTIL_ClientPrintAll( HUD_PRINTCENTER, "Hickam Field, 7 December 1941\nAir raid! Take cover and shoot them down" );
+			g_raid.wave = (int)RaidClampF( CVAR_GET_FLOAT( "ph_raid_startwave" ), 1.0f, 50.0f ) - 1;
+			g_raid.downed_total = g_raid.launched_total = g_raid.deaths = 0;
+			RaidCenterAll( strstr( STRING( gpGlobals->mapname ), "battleship" )
+				? "Battleship Row, 7 December 1941\nAir raid! Man the guns and shoot them down"
+				: "Hickam Field, 7 December 1941\nAir raid! Take cover and shoot them down" );
 			EMIT_SOUND_DYN( ENT( targets[0]->pev ), CHAN_STATIC, RAID_SND_SIREN, 0.8f, ATTN_NONE, 0, 100 );
 			ALERT( at_console, "AIRRAID start: %d defender(s) on the tarmac\n", people );
 		}
@@ -816,7 +1186,7 @@ void DodAirRaid_Think( void )
 			g_raid.next_spawn = now;
 			g_raid.wave_end = now + 50.0f + 10.0f * g_raid.wave;
 			g_raid.phase = RAID_WAVE;
-			UTIL_ClientPrintAll( HUD_PRINTCENTER, UTIL_VarArgs( "Wave %d: %d aircraft inbound!\nPlanes down: %d", g_raid.wave,
+			RaidCenterAll( UTIL_VarArgs( "Wave %d: %d aircraft inbound!\nPlanes down: %d", g_raid.wave,
 				g_raid.to_spawn, g_raid.downed_total ) );
 			ALERT( at_console, "AIRRAID WAVE %d: %d planes\n", g_raid.wave, g_raid.to_spawn );
 		}
@@ -837,22 +1207,53 @@ void DodAirRaid_Think( void )
 					p->Retire();
 			}
 		}
+		const int last_wave = (int)CVAR_GET_FLOAT( "ph_raid_waves" );
+		if( g_raid.to_spawn == 0 && alive == 0 && last_wave > 0 && g_raid.wave >= last_wave ) {
+			RaidOver( now );
+			break;
+		}
 		if( g_raid.to_spawn == 0 && alive == 0 ) {
 			g_raid.phase = RAID_INTERMISSION;
 			g_raid.next_phase = now + 7.0f;
-			UTIL_ClientPrintAll( HUD_PRINTCENTER, UTIL_VarArgs( "Wave %d over: %d of %d shot down\nPlanes down: %d", g_raid.wave,
+			RaidCenterAll( UTIL_VarArgs( "Wave %d over: %d of %d shot down\nPlanes down: %d", g_raid.wave,
 				g_raid.downed_wave, g_raid.launched_wave, g_raid.downed_total ) );
 			ALERT( at_console, "AIRRAID WAVE %d over: %d of %d shot down, %d total\n", g_raid.wave, g_raid.downed_wave,
 				g_raid.launched_wave, g_raid.downed_total );
 		}
 		break;
 	}
+	case RAID_OVER:
+		/* the score screen stays up, then a new raid begins for whoever is on the tarmac */
+		if( now >= g_raid.next_phase ) {
+			g_raid.phase = RAID_WAIT_PLAYER;
+			g_raid.wave = 0;
+		}
+		else if( now >= g_raid.next_score ) {
+			g_raid.next_score = now + 2.0f;	/* centre prints fade: keep the score up */
+			RaidScoreScreen();
+		}
+		break;
 	}
-	if( CVAR_GET_FLOAT( "ph_raid_autogun" ) != 0.0f && people > 0 )
+	RaidCountDeaths();
+	RaidGunsFrame( now );
+	const float autogun = CVAR_GET_FLOAT( "ph_raid_autogun" );
+	if( autogun >= 2.0f && people > 0 && g_raid.phase != RAID_OVER ) {
+		if( !RaidAutoGunner( targets[0] ) )
+			RaidAutogun( targets, people );
+	}
+	else if( autogun != 0.0f && people > 0 )
 		RaidAutogun( targets, people );
+	/* Frames per second of game time: on the listen route the server thinks once per rendered frame. */
+	static int frames;
+	static float frames_since;
+	frames++;
 	if( RaidLog() && now >= g_raid.next_status ) {
+		const float span = now - frames_since;
 		g_raid.next_status = now + 10.0f;
-		ALERT( at_console, "AIRRAID status: wave %d phase %d, %d flying, %d to launch, %d down, %d defender(s)\n", g_raid.wave,
-			(int)g_raid.phase, RaidAlive(), g_raid.to_spawn, g_raid.downed_total, people );
+		ALERT( at_console, "AIRRAID status: wave %d phase %d, %d flying, %d to launch, %d down, %d defender(s), %.1f fps\n",
+			g_raid.wave, (int)g_raid.phase, RaidAlive(), g_raid.to_spawn, g_raid.downed_total, people,
+			span > 0.5f && frames_since > 0.0f ? (float)frames / span : 0.0f );
+		frames = 0;
+		frames_since = now;
 	}
 }
