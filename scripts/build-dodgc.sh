@@ -98,7 +98,7 @@ if (( ! ISO_ONLY )); then
 	# playermove_t array caps for both the engine and the game DLL (one value, exported to both builds; the
 	# stock 600/64 makes two ~317 KiB static copies). Set either to "stock" to keep 600 / 64.
 	# World-array spill (KiB) differs per map: dod_escape and dod_donner need 288 (392 exhausts their heap), avalanche needs >=288 and runs at the
-	# engine default of 392. An explicit XASH_GC_WORLD_SPILL_KIB always wins; maps not listed keep the engine default.
+	# engine default of 392; dod_kalt also needs the default 392 (288 drops the world and HUD, only sky shows). An explicit XASH_GC_WORLD_SPILL_KIB always wins; maps not listed keep the engine default.
 	if [[ -z "${XASH_GC_WORLD_SPILL_KIB:-}" && -n "${SMOKE_MAP:-}" ]]; then
 		case "$SMOKE_MAP" in
 			dod_escape|dod_donner|dod_anzio) export XASH_GC_WORLD_SPILL_KIB=288 ;;
