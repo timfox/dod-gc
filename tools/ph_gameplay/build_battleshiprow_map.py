@@ -58,7 +58,8 @@ def new_entities(old):
             keep.append(blk.strip())
     ents = []
     # Ford Island quay (z 32): the US side holds the west end, the Axis side (Imperial Japan on a --japan disc) the east
-    # end. (The north quay is not used: a player standing on it got an upside-down view in Dolphin.)
+    # end. (The north quay is not used: looking south from it draws the world upside down in Dolphin; facing east is
+    # upright, and handing the camera to the pad (-gcplayercam) does not change it. Cause still open.)
     for x in (-760, -632, -504):
         for y in (96, 224, 352):
             ents.append(entity('info_player_allies', (x, y, 72), angles='0 0 0'))
@@ -164,6 +165,48 @@ def strip_faces(data, below):
     return len(faces), len(out)
 
 
+def compact_lighting(data):
+    """Rebuild the lighting lump with only the lightmaps the remaining faces use (the stripped faces' lightmaps were
+    about half of it), and point every face at its new offset. The engine keeps the lighting in the map arena, so
+    this is arena room the textures and models can use instead of the heap."""
+    import math
+    verts = [struct.unpack('<3f', data[3][i:i + 12]) for i in range(0, len(data[3]), 12)]
+    edges = [struct.unpack('<2H', data[12][i:i + 4]) for i in range(0, len(data[12]), 4)]
+    se = struct.unpack('<%di' % (len(data[13]) // 4), data[13])
+    tinfo = [struct.unpack('<8f2i', data[6][i:i + 40]) for i in range(0, len(data[6]), 40)]
+    faces = bytearray(data[7])
+    light = data[8]
+    out = bytearray()
+    moved = {}
+    for off in range(0, len(faces), 20):
+        _, _, fe, ne, ti, s0, s1, s2, s3, lo = struct.unpack_from('<HHiHH4Bi', faces, off)
+        if lo < 0:
+            continue
+        if lo in moved:
+            struct.pack_into('<i', faces, off + 16, moved[lo])
+            continue
+        tx = tinfo[ti]
+        mins, maxs = [1e9, 1e9], [-1e9, -1e9]
+        for k in range(ne):
+            e = se[fe + k]
+            v = verts[edges[e][0] if e >= 0 else edges[-e][1]]
+            for a in range(2):
+                val = v[0] * tx[a * 4] + v[1] * tx[a * 4 + 1] + v[2] * tx[a * 4 + 2] + tx[a * 4 + 3]
+                mins[a] = min(mins[a], val)
+                maxs[a] = max(maxs[a], val)
+        w = int(math.ceil(maxs[0] / 16) - math.floor(mins[0] / 16)) + 1
+        h = int(math.ceil(maxs[1] / 16) - math.floor(mins[1] / 16)) + 1
+        styles = sum(1 for st in (s0, s1, s2, s3) if st != 255)
+        size = w * h * 3 * max(styles, 1)
+        moved[lo] = len(out)
+        out += light[lo:lo + size]
+        struct.pack_into('<i', faces, off + 16, moved[lo])
+    before = len(light)
+    data[7] = bytes(faces)
+    data[8] = bytes(out)
+    return before, len(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('source', type=Path)
@@ -179,6 +222,8 @@ def main():
     data[2], missing = embed_textures(data[2], wads)
     before, after = strip_faces(data, a.strip_below)
     print('faces %d -> %d' % (before, after))
+    lb, la = compact_lighting(data)
+    print('lighting %d -> %d bytes' % (lb, la))
     data[0] = new_entities(data[0].decode('latin1').rstrip('\0')).encode('latin1')
     out = bytearray(struct.pack('<i', ver) + b'\0' * 120)
     for i, blob in enumerate(data):

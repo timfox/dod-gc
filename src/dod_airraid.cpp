@@ -25,7 +25,7 @@
  *                         2 he takes the nearest ph_aa_gun and fires that
  *   ph_raid_waves 8       waves in a raid (0: endless); then the score screen, and a new raid after 20 s
  *   ph_raid_startwave 1   probes: the first wave of a raid
- *   ph_raid_tracers 0     TE_TRACER streaks for guns and strafing (off: the GameCube draws them as dark quads)
+ *   ph_raid_tracers 1     TE_TRACER streaks for guns and strafing (0: none)
  *   ph_probe_cpwalk 0     probes, with ph_airraid 0: set the human down on each control point in turn
  * Maps: dod_ph_hickam (tools/ph_gameplay/build_hickam_map.py) and dod_ph_battleshiprow (the film's Battleship Row
  * stage, tools/ph_gameplay/build_battleshiprow_map.py). ph_aa_gun entities are manned .50 cal AA guns.
@@ -58,7 +58,7 @@ static cvar_t ph_raid_cards = { "ph_raid_cards", "3", FCVAR_SERVER };
 static cvar_t ph_raid_waves = { "ph_raid_waves", "8", FCVAR_SERVER };
 static cvar_t ph_raid_startwave = { "ph_raid_startwave", "1", FCVAR_SERVER };	/* probes: begin at this wave */
 static cvar_t ph_probe_cpwalk = { "ph_probe_cpwalk", "0", FCVAR_SERVER };
-static cvar_t ph_raid_tracers = { "ph_raid_tracers", "0", FCVAR_SERVER };
+static cvar_t ph_raid_tracers = { "ph_raid_tracers", "1", FCVAR_SERVER };
 
 #define RAID_MAX_PLANES 8
 
@@ -199,7 +199,7 @@ static void RaidExplosion( const Vector &o, int scale )
 
 static void RaidTracer( const Vector &a, const Vector &b )
 {
-	/* off by default: the GameCube renderer draws a TE_TRACER as a dark flat quad (seen in Dolphin, 2026-12-15) */
+	/* the GameCube renderer draws these since the engine tracer fix of 2026-12-15 (before it, no tracer drew at all) */
 	if( CVAR_GET_FLOAT( "ph_raid_tracers" ) == 0.0f )
 		return;
 	MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, a );
@@ -687,8 +687,8 @@ void CPhAirRaidArena::Spawn( void )
  * again leaves it. While manned the gunner stands behind it, frozen; the gun turns with his aim and +attack fires
  * long tracer bursts that reach the aircraft. Sustained fire overheats it for a few seconds. */
 
-#define AA_MODEL "sprites/ph_m2_aa_8dir.spr"	/* tools/ph_gameplay/build_aa_gun_sprite.py: 128 px = 97.6 units */
-#define AA_SCALE 0.76f
+#define AA_MODEL "sprites/ph_m2_aa_8dir.spr"	/* tools/ph_gameplay/build_aa_gun_sprite.py: 64 px = 97.6 units */
+#define AA_SCALE 1.52f	/* 64 px card */
 #define AA_CARD_DROP 14.0f			/* map origin is 40 above the floor; the card's ground is 26 below its centre */
 #define AA_VIEWMODEL "models/v_30cal.mdl"	/* what the gunner sees: DoD has no first-person M2, the .30 cal is closest */
 static const char *const AA_SND_FIRE = "ph/aa30cal.wav";
@@ -786,7 +786,8 @@ void CPhAAGun::Mount( CBasePlayer *pl )
 	pev->effects |= EF_NODRAW;
 	pl->pev->viewmodel = MAKE_STRING( AA_VIEWMODEL );
 	RaidCenter( pl, ".50 cal AA gun\nFire at the aircraft. Use to leave the gun." );
-	ALERT( at_console, "AIRRAID AA MOUNT %s on gun #%d\n", STRING( pl->pev->netname ), entindex() );
+	ALERT( at_console, "AIRRAID AA MOUNT %s on gun #%d at (%.0f %.0f %.0f), view (%.0f %.0f)\n", STRING( pl->pev->netname ), entindex(),
+		pl->pev->origin.x, pl->pev->origin.y, pl->pev->origin.z, pl->pev->v_angle.x, pl->pev->v_angle.y );
 }
 
 void CPhAAGun::Dismount( void )
@@ -1121,6 +1122,7 @@ static void RaidOver( float now )
 
 /* Probe only (ph_probe_cpwalk 1, objective play with ph_airraid 0): a headless Dolphin run has no pad, so every
  * 12 s the human is set down on the next dod_control_point and stands in its capture sphere. */
+unsigned DodGC_HeapLowestKB( void );
 static void ProbeControlPointWalk( float now )
 {
 	static float next;
@@ -1129,7 +1131,7 @@ static void ProbeControlPointWalk( float now )
 		next = 0.0f;	/* a new map: the clock restarted */
 	if( now < next )
 		return;
-	next = now + 12.0f;
+	next = now + 8.0f;
 	CBasePlayer *pl = (CBasePlayer *)UTIL_PlayerByIndex( 1 );
 	if( !pl || !pl->IsAlive() || pl->IsObserver() || DodGC_PlayerTeam( pl ) == 0 )
 		return;
@@ -1144,8 +1146,21 @@ static void ProbeControlPointWalk( float now )
 	Vector to = cp->pev->origin + Vector( 48, 0, 40 );
 	UTIL_SetOrigin( pl->pev, to );
 	pl->pev->velocity = g_vecZero;
-	ALERT( at_console, "AIRRAID PROBE at control point %s (%.0f %.0f %.0f), team %d\n", STRING( cp->pev->targetname ),
-		to.x, to.y, to.z, DodGC_PlayerTeam( pl ) );
+	/* switch weapon at each stop, so a view model that lost its slot has to load back */
+	static const char *slots[] = { "weapon_crowbar\n", "weapon_handgrenade\n", "weapon_crowbar\n", "\n" };
+	if( ( index - 1 ) % 4 < 3 )
+		pl->SelectItem( "weapon_crowbar" );
+	if( ( index - 1 ) % 4 == 1 )
+		pl->SelectItem( "weapon_handgrenade" );
+	if( ( index - 1 ) % 4 == 3 )
+		pl->SelectLastItem();
+	{
+		char line[96];
+		snprintf( line, sizeof( line ), "probe %s: lowest free heap %u KB", STRING( cp->pev->targetname ), DodGC_HeapLowestKB() );
+		RaidCenter( pl, line );
+	}
+	ALERT( at_console, "AIRRAID PROBE at control point %s (%.0f %.0f %.0f), team %d, %s", STRING( cp->pev->targetname ),
+		to.x, to.y, to.z, DodGC_PlayerTeam( pl ), slots[( index - 1 ) % 4] );
 }
 
 void DodAirRaid_Think( void )

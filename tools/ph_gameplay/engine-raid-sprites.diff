@@ -171,6 +171,45 @@
  {
  	cl_font_t *font = &cls.creditsFont;
  	static double next_retry;
+--- a/engine/common/mod_studio.c
++++ b/engine/common/mod_studio.c
+@@ -38,6 +38,7 @@
+ 
+ /* Heap copies of mesh-only viewmodels keep this much room after the mesh
+  * for the texture/skin headers their T.mdl merge appends later. */
++byte *Mod_GCVMSlotGrow( void *buf, size_t new_size );
+ #define GC_VM_HEAP_SKIN_PAD ( 4 * 1024 )
+ #define GC_VM_HEAP_PADS 8
+ 
+@@ -2318,6 +2319,17 @@
+ 				{
+ 					mod->cache.data = NULL; /* taken below, as spill-resident */
+ 				}
++#if XASH_DODGC_NETWORK
++				/* A DoD view model read into a view model slot stays there. The heap copy left the slot as scratch
++				 * and cost the heap the whole mesh: four late precaches at an Imperial Japan join (v_spade_jp,
++				 * v_stick_jp, v_amerk, v_spade) took 165 KiB and left 4 KiB free on dod_ph_battleshiprow. The slot
++				 * keeps room for the skin merge (Mod_GCVMSlotGrow), and an evicted model loads back into a slot
++				 * when it is drawn, as it already did when the heap copy failed. */
++				else if( pad && mesh <= buffersize && Mod_GCVMSlotGrow( buffer, mesh + pad ))
++				{
++					mod->cache.data = NULL; /* taken below, as slot-resident */
++				}
++#endif
+ 				else
+ 				{
+ 					mod->cache.data = calloc( 1, mesh + pad );
+@@ -2380,7 +2392,9 @@
+ 					mod->name, Q_memprint( mesh ));
+ gc_mesh_only_done: ;
+ 			/* Release unused BSS tail after mesh truncate (embedded skin upload). */
+-			if( mod->cache.data && Mod_GCIsStudioBssCache( mod->cache.data ))
++			/* Not for a view model slot: it is a fixed 128 KiB block, and trimming the bump to its mesh would hand
++			 * the rest of the slot (and every allocation after it) to the next model. */
++			if( mod->cache.data && Mod_GCIsStudioBssCache( mod->cache.data ) && !Mod_GCVMSlotGrow( mod->cache.data, 0 ))
+ 			{
+ 				studiohdr_t *kept_hdr = (studiohdr_t *)mod->cache.data;
+ 				if( kept_hdr->length > 0 && (size_t)kept_hdr->length < buffersize )
 --- a/engine/platform/gamecube/mem_gamecube.c
 +++ b/engine/platform/gamecube/mem_gamecube.c
 @@ -1376,6 +1376,10 @@
@@ -198,6 +237,86 @@
  		GC_ProfMark( "render: lean entity emit" );
  		ref.dllFuncs.GL_RenderFrame( &rvp );
  		GC_ProfMark( "render: GL_RenderFrame after world" );
+--- a/ref/gx/r_part.c
++++ b/ref/gx/r_part.c
+@@ -212,8 +212,12 @@
+ 	vec3_t start, end, delta;
+ 
+ 	// update tracer color if this is changed
+-	if( FBitSet( tracerred->flags | tracergreen->flags | tracerblue->flags | traceralpha->flags, FCVAR_CHANGED ))
++	/* GameCube: also on the first call. The cvars can arrive without FCVAR_CHANGED, which left the default tracer
++	 * colour {0,0,0}: every TE_TRACER drew as a black streak (the dark quads in the Pearl Harbor raid). */
++	static qboolean tracer_colors_set;
++	if( !tracer_colors_set || FBitSet( tracerred->flags | tracergreen->flags | tracerblue->flags | traceralpha->flags, FCVAR_CHANGED ))
+ 	{
++		tracer_colors_set = true;
+ 		color24 *customColors = &gTracerColors[4];
+ 		customColors->r = (byte)( tracerred->value * traceralpha->value * 255 );
+ 		customColors->g = (byte)( tracergreen->value * traceralpha->value * 255 );
+@@ -232,6 +236,14 @@
+ 	if( !TriSpriteTexture( gEngfuncs.GetDefaultSprite( REF_DOT_SPRITE ), 0 ))
+ 	{
+ #if XASH_GAMECUBE
++		/* The lean discs carry no sprites/dot.spr, so every tracer was dropped here. The particle texture is the
++		 * same round dot the particles already draw with on Flipper. */
++		if( tr.particleTexture )
++			GL_Bind( XASH_TEXTURE0, tr.particleTexture );
++		else
++#endif
++		{
++#if XASH_GAMECUBE
+ 		static qboolean dot_logged;
+ 
+ 		if( !dot_logged )
+@@ -241,6 +253,7 @@
+ 		}
+ #endif
+ 		return;
++		}
+ 	}
+ 
+ 	// pglEnable( GL_BLEND );
+@@ -317,10 +330,31 @@
+ 			else if( vis == 1 )
+ 				tracer_size *= 0.75f;
+ 
++#if XASH_GAMECUBE
++			/* Flipper: the width axis comes from world space, across the streak and the line of sight. The
++			 * screen-space build above needs the soft renderer's world-to-screen matrix, which the GX path never
++			 * fills, so every tracer came out zero wide and nothing drew. At 320x240 a one-unit streak is also
++			 * under a pixel past a hundred units: keep it about a pixel and a half wide (2 * d / 240 per pixel). */
++			{
++				vec3_t rel;
++				float depth;
++
++				VectorSubtract( start, RI.cullorigin, rel );
++				depth = DotProduct( rel, RI.cull_vforward );
++				if( depth * 0.0125f > tracer_size )
++					tracer_size = depth * 0.0125f;
++				CrossProduct( delta, rel, normal );
++				if( VectorNormalizeLength( normal ) == 0.0f )
++					VectorCopy( RI.cull_vup, normal );
++				VectorScale( normal, tracer_size, normal );
++				(void)tmp2;
++			}
++#else
+ 			// build point along noraml line (normal is -y, x)
+ 			VectorScale( RI.cull_vup, tmp[0] * tracer_size, normal );
+ 			VectorScale( RI.cull_vright, -tmp[1] * tracer_size, tmp2 );
+ 			VectorSubtract( normal, tmp2, normal );
++#endif
+ 
+ 			// compute four vertexes
+ 			VectorSubtract( start, normal, verts[0] );
+@@ -389,6 +423,8 @@
+ 	}
+ 	#if XASH_GAMECUBE
+ 		TriEnd();
++		/* close the effects pipe as the particle pass does, so the next draw gets its own state */
++		R_GXEffectsTriEnd();
+ 	#endif
+ 	}
+ 
 --- a/ref/gx/r_sprite.c
 +++ b/ref/gx/r_sprite.c
 @@ -29,6 +29,7 @@
