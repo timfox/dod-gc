@@ -101,8 +101,8 @@ if (( ! ISO_ONLY )); then
 	# engine default of 392; dod_kalt also needs the default 392 (288 drops the world and HUD, only sky shows). An explicit XASH_GC_WORLD_SPILL_KIB always wins; maps not listed keep the engine default. dod_glider at 288 is fatal at boot (cvar OOM, 46 mem FAIL), so it keeps the default. dod_switch has no working static spill: 392 is a null-deref exception, 288 fatals on the 307 KB world texinfo alloc.
 	if [[ -z "${XASH_GC_WORLD_SPILL_KIB:-}" && -n "${SMOKE_MAP:-}" ]]; then
 		case "$SMOKE_MAP" in
-			dod_escape|dod_donner|dod_anzio|dod_forest) export XASH_GC_WORLD_SPILL_KIB=288 ;;
-			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=304 ;; # 392/368 leave the heap too full to open the texture pack
+			dod_escape|dod_donner|dod_anzio|dod_forest|dod_caen|dod_chemille) export XASH_GC_WORLD_SPILL_KIB=288 ;; # caen and chemille boot at 288 but their world display-list tables do not fit yet (sky + HUD only)
+			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=296 ;; # 392/368 leave the heap too full to open the texture pack; 304 hits a bad read opening the world display list
 		esac
 	fi
 	export XASH_GC_PM_MAX_PHYSENTS="${XASH_GC_PM_MAX_PHYSENTS:-256}"
