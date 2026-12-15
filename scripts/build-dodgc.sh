@@ -102,6 +102,7 @@ if (( ! ISO_ONLY )); then
 	if [[ -z "${XASH_GC_WORLD_SPILL_KIB:-}" && -n "${SMOKE_MAP:-}" ]]; then
 		case "$SMOKE_MAP" in
 			dod_escape|dod_donner|dod_anzio) export XASH_GC_WORLD_SPILL_KIB=288 ;;
+			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=304 ;; # 392/368 leave the heap too full to open the texture pack
 		esac
 	fi
 	export XASH_GC_PM_MAX_PHYSENTS="${XASH_GC_PM_MAX_PHYSENTS:-256}"
