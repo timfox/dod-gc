@@ -228,6 +228,16 @@ for m in ${DODGC_SKIP_MAPS-dod_wiztest}; do
 done
 rsync -a --delete --delete-excluded --exclude '/resource/dod_english.txt' "${MAP_EXCLUDES[@]}" \
 	"$DODGC_CONTENT_DOD/" "$BUILD_DATA/"
+# Bots read maps/<map>.wpt for their routes; without it they steer by look-ahead and get stuck.
+staged_wpt=0
+for wpt in "$DODGC_ROOT"/data/waypoints/*.wpt; do
+	[[ -f "$wpt" ]] || continue
+	stem="$(basename "$wpt" .wpt)"
+	[[ -f "$BUILD_DATA/maps/$stem.bsp" ]] || continue
+	cp -f "$wpt" "$BUILD_DATA/maps/$stem.wpt"
+	staged_wpt=$((staged_wpt + 1))
+done
+echo "==> [dod-gc] staged waypoint graphs: $staged_wpt"
 cat > "$BUILD_DATA/game.cfg" <<'EOF'
 mp_teamplay 1
 mp_teamlist "Allies;Axis"

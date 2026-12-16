@@ -424,6 +424,16 @@ static void EnsureNav( void )
 	 * minute, otherwise the bots steer by look-ahead for the whole round and cannot get across the map */
 	static float next_retry;
 	static int tries;
+#if defined( __GAMECUBE__ )
+	/* The world renderer claims its display-list tables from the map arena on the first frames; a graph loaded before that
+	 * leaves dod_charlie with no world drawn. The previous map's graph is dropped at once (its arena is gone). */
+	if( gpGlobals->time < 6.0f )
+	{
+		if( g_nav_map[0] )
+			FreeNav();
+		return;
+	}
+#endif
 	if( g_nav_map[0] && !strcmp( g_nav_map, map ) )
 	{
 		if( g_nav_file || tries == 0 || tries >= 12 || gpGlobals->time < next_retry )
