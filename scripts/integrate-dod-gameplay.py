@@ -1002,7 +1002,8 @@ def main() -> int:
 		("crowbar.cpp", "CCrowbar", "DOD_MODEL_MELEE", "CROWBAR_DRAW", "crowbar", "crowbar",
 		 '\tPRECACHE_MODEL( "models/v_amerk.mdl" ); PRECACHE_MODEL( "models/p_amerk.mdl" );\n'
 		 '\tPRECACHE_MODEL( "models/v_spade.mdl" );\n'
-		 '\tPRECACHE_MODEL( "models/p_spade.mdl" );\n'),
+		 '\tPRECACHE_MODEL( "models/p_spade.mdl" );\n'
+		 '\tPRECACHE_MODEL( "models/v_fairbairn.mdl" ); PRECACHE_MODEL( "models/p_fairbairn.mdl" );\n'),
 	):
 		integrate_weapon(dlls / filename, class_name, kind, animation, event, legacy_model, models)
 	integrate_grenades(dlls)

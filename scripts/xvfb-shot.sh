@@ -3,7 +3,7 @@
 # full-resolution screenshot after a delay. --clip also records the game picture to an H.264 MP4
 # (15 s unless --clip-secs says otherwise), starting right after the screenshot.
 # --pad presses controller buttons after the screenshot, to drive menus: a comma list of BUTTON:SEC
-# (A B X Y Z START D_UP D_DOWN D_LEFT D_RIGHT, or WAIT to press nothing); after each press it waits SEC
+# (A B X Y Z L R START D_UP D_DOWN D_LEFT D_RIGHT, or WAIT to press nothing; L and R click the triggers); after each press it waits SEC
 # seconds and saves OUT-01.png, OUT-02.png, ... With --clip the recording runs while the buttons are pressed.
 # A step @REGEX#N:SEC presses nothing until REGEX has matched N lines of the Dolphin log (up to 5 min), then
 # waits SEC: use it for boots and map loads, whose length varies with the host. No spaces or commas in REGEX.
@@ -49,6 +49,7 @@ if [[ -n "$PAD" ]]; then
 		printf '[GCPad1]\nDevice = Pipe/0/gcpad\n'
 		for b in A B X Y Z; do printf 'Buttons/%s = `Button %s`\n' "$b" "$b"; done
 		printf 'Buttons/Start = `Button START`\n'
+		for t in L R; do printf 'Triggers/%s = `Button %s`\n' "$t" "$t"; done
 		for d in Up:UP Down:DOWN Left:LEFT Right:RIGHT; do printf 'D-Pad/%s = `Button D_%s`\n' "${d%:*}" "${d#*:}"; done
 	} > "$USERDIR/Config/GCPadNew.ini"
 fi
