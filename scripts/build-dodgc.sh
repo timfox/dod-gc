@@ -217,7 +217,16 @@ BUILD_VALVE="$XASH3D_GC_ISO_CACHE/valve"
 mkdir -p "$BUILD_DATA"
 # MainUI supplies English menu strings. Loading the 90 KiB retail dictionary
 # stalls the full-disc menu before the first frame on a 24 MiB GameCube.
-rsync -a --delete --delete-excluded --exclude '/resource/dod_english.txt' \
+# Test maps kept in the content folder stay off the disc and out of Create Server
+# (Random Map would pick them). DODGC_SKIP_MAPS= keeps them; --smoke MAP keeps MAP.
+SKIP_MAPS=()
+MAP_EXCLUDES=()
+for m in ${DODGC_SKIP_MAPS-dod_wiztest}; do
+	[[ "$m" == "$SMOKE_MAP" ]] && continue
+	SKIP_MAPS+=("$m")
+	MAP_EXCLUDES+=(--exclude "/maps/$m.*")
+done
+rsync -a --delete --delete-excluded --exclude '/resource/dod_english.txt' "${MAP_EXCLUDES[@]}" \
 	"$DODGC_CONTENT_DOD/" "$BUILD_DATA/"
 cat > "$BUILD_DATA/game.cfg" <<'EOF'
 mp_teamplay 1
@@ -236,6 +245,10 @@ if [[ ! -s "$BUILD_DATA/maps.lst" ]]; then
 	done < <(find "$BUILD_DATA/maps" -maxdepth 1 -iname '*.bsp' 2>/dev/null | sort -f)
 	echo "==> [dod-gc] staged maps.lst: $(wc -l < "$BUILD_DATA/maps.lst" | tr -d ' ') maps"
 fi
+# A maps.lst that came with the content can still name them.
+for m in "${SKIP_MAPS[@]}"; do
+	sed -i "/^$m[[:space:]]/d" "$BUILD_DATA/maps.lst"
+done
 # Every disc carries its own stamp (the lean route already does).
 bash "$SCRIPT_DIR/build-info.sh" --short > "$BUILD_DATA/build-info.txt"
 # Retail DoD reads what it does not ship from valve/ (blood, explosion and
