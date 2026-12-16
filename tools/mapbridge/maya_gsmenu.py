@@ -4,18 +4,22 @@ Panels are workspaceControls (dock anywhere, saved in Maya's layout, restored on
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0, HERE)
-import maya.cmds as cmds, maya.mel as mel
+import maya.cmds as cmds
+from maya_safe import safe, cb, Progress
+import maya.mel as mel
 
 def _open_bridge(*_): import maya_panel; maya_panel.show()
 def _open_objmgr(*_): import maya_objmgr; maya_objmgr.show()
-def _open_both(*_): _open_bridge(); _open_objmgr()
+def _new_map(*_): import maya_newmap; maya_newmap.dialog()
+def _open_mapmgr(*_): import maya_mapmgr; maya_mapmgr.show()
+def _open_both(*_): _open_bridge(); _open_objmgr(); _open_mapmgr()
 def _push(*_): import maya_export; maya_export.export_now()
 
 def install():
     main = mel.eval("$tmp=$gMainWindow")
     if cmds.menu("GoldSrcMenu", exists=True): cmds.deleteUI("GoldSrcMenu")
     cmds.menu("GoldSrcMenu", label="GoldSrc", parent=main, tearOff=True)
-    for lab, cmd in (("GoldSrc Bridge", _open_bridge), ("Object Manager", _open_objmgr), ("Open both panels", _open_both)):
+    for lab, cmd in (("GoldSrc Bridge", _open_bridge), ("Object Manager", _open_objmgr), ("Map Manager", _open_mapmgr), ("New Map…", _new_map), ("Open all panels", _open_both)):
         cmds.menuItem(label=lab, command=cmd, parent="GoldSrcMenu")
     cmds.menuItem(divider=True, parent="GoldSrcMenu")
     cmds.menuItem(label="Export + Push", command=_push, parent="GoldSrcMenu")
@@ -46,3 +50,8 @@ def install_usersetup(path=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     block = "\n%s\nimport sys, maya.cmds as _c\nsys.path.insert(0, %r)\n_c.evalDeferred('import maya_gsmenu; maya_gsmenu.install()')\n%s\n" % (BEGIN, HERE, END)
     open(path, "a").write(block); return path
+
+
+# every entry point is guarded: an error becomes a Maya warning, never an exception in Maya's event loop
+for _n in ['_open_bridge', '_open_objmgr', '_open_mapmgr', '_open_both', '_push', 'install']:
+    globals()[_n] = safe(globals()[_n])
