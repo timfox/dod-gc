@@ -37,6 +37,8 @@ usage: scripts/build-lean-iso.sh [options]
   --film DIR       stage a film plan (from a film plan): DIR/cine/*.cam onto the disc and
                    DIR/film-<map>.cfg into listenserver.cfg, so the listen map plays its shots; needs --listen.
                    DIR/models/player/<body>/<body>.mdl, when there, replaces that team body on this disc
+  --japan [DIR]    offer Imperial Japan on the side menu (dod_japan 1): stage the Japan pack (DIR, default
+                   assets/pearl_harbor/source_art/dod_jp_skins/dod or \$DODGC_JAPAN_PACK) under Japan names (models/*_jp.mdl, sound/*/jp/)
   --skip-stage     reuse existing lean cache trees
   -h, --help
 
@@ -56,6 +58,8 @@ DUMPFRAMES=0
 DUMPEYE=""
 TAS=""
 FILM=""
+JAPAN=0
+JAPAN_PACK="${DODGC_JAPAN_PACK:-}"
 MAP=""
 SMOKE=""
 LISTEN=""
@@ -124,6 +128,13 @@ while [[ $# -gt 0 ]]; do
 			FILM="${2:-}"
 			[[ -d "$FILM/cine" ]] || { echo "error: --film needs a plan directory with cine/ (from a film plan)" >&2; exit 2; }
 			shift
+			;;
+		--japan)
+			JAPAN=1
+			if [[ -n "${2:-}" && "${2:0:2}" != "--" ]]; then
+				JAPAN_PACK="$2"
+				shift
+			fi
 			;;
 		--skip-stage) SKIP_STAGE=1 ;;
 		-h|--help) usage; exit 0 ;;
@@ -297,6 +308,25 @@ if [[ -n "$FILM" ]]; then
 	fi
 	{ echo "$FILM_BEGIN"; cat "$film_cfg"; echo "$FILM_END"; } >> "$LEAN/listenserver.cfg"
 	echo "==> film: $(ls "$LEAN/cine"/*.cam | wc -l) camera path(s), $(ls "$LEAN/cine"/*.act 2>/dev/null | wc -l) cast(s), session $(basename "$film_cfg")"
+fi
+
+# Imperial Japan (src/dod_game.c Dod_JapanAsset): the pack goes on under jp/ names and the listen cfg turns the side
+# on; a disc built without --japan takes both back out.
+JAPAN_BEGIN="// dodgc japan begin"
+JAPAN_END="// dodgc japan end"
+if [[ -f "$LEAN/listenserver.cfg" ]]; then
+	awk -v b="$JAPAN_BEGIN" -v e="$JAPAN_END" '$0==b{skip=1;next} $0==e{skip=0;next} !skip' \
+		"$LEAN/listenserver.cfg" > "$LEAN/listenserver.cfg.tmp"
+	mv -f "$LEAN/listenserver.cfg.tmp" "$LEAN/listenserver.cfg"
+fi
+if (( JAPAN )); then
+	japan_args=(--lean "$LEAN")
+	[[ -n "$JAPAN_PACK" ]] && japan_args+=(--pack "$JAPAN_PACK")
+	python3 "$SCRIPT_DIR/stage_japan_pack.py" "${japan_args[@]}"
+	{ echo "$JAPAN_BEGIN"; echo "dod_japan 1"; echo "$JAPAN_END"; } >> "$LEAN/listenserver.cfg"
+	echo "==> japan: side menu offers Imperial Japan (dod_japan 1)"
+else
+	python3 "$SCRIPT_DIR/stage_japan_pack.py" --lean "$LEAN" --remove >/dev/null
 fi
 
 # What this disc was built from: the short form goes on the disc (the engine prints it in the boot
