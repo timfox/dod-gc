@@ -19,6 +19,7 @@ mkdir -p $O/ph
 ffmpeg -v error -y -i $D/weapons/30cal_shoot.wav -t 0.36 -ar 11025 -ac 1 -c:a pcm_u8 -af "afade=t=out:st=0.30:d=0.06" $O/ph/aa30cal.wav
 ffmpeg -v error -y -i $D/weapons/mgoverheat.wav -t 1.45 -ar 11025 -ac 1 -c:a pcm_u8 -af "afade=t=out:st=1.3:d=0.15" $O/ph/aa_overheat.wav
 python3 -B $WT/tools/ph_gameplay/build_aa_gun_sprite.py $P/content/sprites/ph_m2_aa_8dir.spr
+python3 -B $WT/tools/ph_gameplay/build_m2_fp_sprite.py $P/content/sprites/ph_m2_fp.spr
 mkdir -p $P/mapwork
 python3 $WT/tools/ph_gameplay/build_hickam_map.py $P/mapwork/dod_ph_hickam.map --compile $P/content/maps > $P/mapwork/compile.log 2>&1
 python3 $WT/tools/ph_gameplay/build_battleshiprow_map.py $PH/out/december7th_capture_lane_aaa/source-map.bsp $P/content/maps/dod_ph_battleshiprow.bsp

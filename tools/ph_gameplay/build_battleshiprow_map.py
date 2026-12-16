@@ -58,11 +58,14 @@ def new_entities(old):
             keep.append(blk.strip())
     ents = []
     # Ford Island quay (z 32): the US side holds the west end, the Axis side (Imperial Japan on a --japan disc) the east
-    # end. (The north quay is not used: looking south from it draws the world upside down in Dolphin; facing east is
-    # upright, and handing the camera to the pad (-gcplayercam) does not change it. Cause still open.)
+    # end. The north quay (z 24, x -700..700, y 1050..1650) is a second US gun position across the channel. Its
+    # spawns sit 250 units back from the water: a player who walks off the south edge sinks to the seabed, and the
+    # engine now veils that view (the seabed faces are stripped, so without the veil you saw sky below you).
     for x in (-760, -632, -504):
         for y in (96, 224, 352):
             ents.append(entity('info_player_allies', (x, y, 72), angles='0 0 0'))
+    for x in (-256, 0, 256):
+        ents.append(entity('info_player_allies', (x, 1360, 64), angles='0 270 0'))
     for x in (904, 776, 648):
         for y in (96, 224, 352):
             ents.append(entity('info_player_axis', (x, y, 72), angles='0 180 0'))
@@ -79,9 +82,10 @@ def new_entities(old):
                            point_axis_model_bodygroup=0, point_hud_icon_allies=4, point_hud_icon_axis=5,
                            point_hud_icon_neutral=3, point_points_for_cap=10, point_pointvalue=1))
     ents.append(entity('dod_control_point_master', (0, 0, 600), cpm_group='objectives', point_give_delay_time=20))
-    # manned .30 cal AA guns: two on the quay, three on the battleship decks (z 72)
+    # manned .30 cal AA guns: two on the quay, three on the battleship decks (z 72), one on the north quay (z 24)
     for (x, y, z, yaw) in ((-560, 0, 32, 270), (560, 0, 32, 270),
-                           (-632, -1104, 72, 270), (8, -1232, 72, 270), (776, -1104, 72, 270)):
+                           (-632, -1104, 72, 270), (8, -1232, 72, 270), (776, -1104, 72, 270),
+                           (0, 1250, 24, 270)):
         ents.append(entity('ph_aa_gun', (x, y, z + 40), angles='0 %d 0' % yaw))
     ents.append(entity('info_ph_airraid', (0, -400, 0), radius=3600, ceiling=2600, floor=0))
     return '\n'.join(keep + ents) + '\n\0'

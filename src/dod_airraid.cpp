@@ -27,6 +27,7 @@
  *   ph_raid_startwave 1   probes: the first wave of a raid
  *   ph_raid_tracers 1     TE_TRACER streaks for guns and strafing (0: none)
  *   ph_probe_cpwalk 0     probes, with ph_airraid 0: set the human down on each control point in turn
+ *   ph_probe_fires 0      probes: a bomb on each Battleship Row deck and one in the harbour as the raid starts
  * Maps: dod_ph_hickam (tools/ph_gameplay/build_hickam_map.py) and dod_ph_battleshiprow (the film's Battleship Row
  * stage, tools/ph_gameplay/build_battleshiprow_map.py). ph_aa_gun entities are manned .50 cal AA guns.
  */
@@ -58,6 +59,7 @@ static cvar_t ph_raid_cards = { "ph_raid_cards", "3", FCVAR_SERVER };
 static cvar_t ph_raid_waves = { "ph_raid_waves", "8", FCVAR_SERVER };
 static cvar_t ph_raid_startwave = { "ph_raid_startwave", "1", FCVAR_SERVER };	/* probes: begin at this wave */
 static cvar_t ph_probe_cpwalk = { "ph_probe_cpwalk", "0", FCVAR_SERVER };
+static cvar_t ph_probe_fires = { "ph_probe_fires", "0", FCVAR_SERVER };	/* probes: bomb the battleship decks as the raid starts */
 static cvar_t ph_raid_tracers = { "ph_raid_tracers", "1", FCVAR_SERVER };
 
 #define RAID_MAX_PLANES 8
@@ -230,17 +232,122 @@ static void RaidStreaks( const Vector &o, int count, int speed )
 	MESSAGE_END();
 }
 
-/* A bomb or a crash on the ground: fireball, dirt, smoke, shake, and real blast damage. */
+/* Fires on the ships and hangars. A bomb, a crash or a lucky strafing burst that lands on a deck or a roof
+ * (anything well above the arena floor) leaves it burning: flames flicker and black smoke rolls off for half a
+ * minute. The spots live here on the server and go out as tempents, so they cost no entities. */
+#define RAID_MAX_FIRES 10
+static struct { Vector at; float until, next_flame, next_smoke; int big; } g_fires[RAID_MAX_FIRES];
+static int g_fires_started;
+
+static void RaidFlame( const Vector &o, int scale )
+{
+	MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, o );
+		WRITE_BYTE( TE_EXPLOSION );
+		WRITE_COORD( o.x );
+		WRITE_COORD( o.y );
+		WRITE_COORD( o.z );
+		WRITE_SHORT( g_sModelIndexFireball );
+		WRITE_BYTE( scale );
+		WRITE_BYTE( 12 );
+		WRITE_BYTE( TE_EXPLFLAG_NOSOUND | TE_EXPLFLAG_NODLIGHTS | TE_EXPLFLAG_NOPARTICLES );
+	MESSAGE_END();
+}
+
+static void RaidSparks( const Vector &o )
+{
+	MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, o );
+		WRITE_BYTE( TE_SPARKS );
+		WRITE_COORD( o.x );
+		WRITE_COORD( o.y );
+		WRITE_COORD( o.z );
+	MESSAGE_END();
+}
+
+static const char *RaidStructureName( const Vector &at )
+{
+	return strstr( STRING( gpGlobals->mapname ), "battleship" ) ? "ship" : "hangar";
+}
+
+static void RaidStartFire( const Vector &at, float secs, int big )
+{
+	const float now = gpGlobals->time;
+	int slot = -1;
+	float soonest = 1e9f;
+	for( int i = 0; i < RAID_MAX_FIRES; i++ ) {
+		/* a hit next to a fire feeds it rather than starting another */
+		if( g_fires[i].until > now && ( g_fires[i].at - at ).Length() < 160.0f ) {
+			if( g_fires[i].until < now + secs )
+				g_fires[i].until = now + secs;
+			g_fires[i].big |= big;
+			return;
+		}
+		if( g_fires[i].until < soonest ) {
+			soonest = g_fires[i].until;
+			slot = i;
+		}
+	}
+	g_fires[slot].at = at;
+	g_fires[slot].until = now + secs;
+	g_fires[slot].next_flame = now;
+	g_fires[slot].next_smoke = now + 0.3f;
+	g_fires[slot].big = big;
+	g_fires_started++;
+	if( RaidLog() )
+		ALERT( at_console, "AIRRAID FIRE on a %s at (%.0f %.0f %.0f) for %.0fs (%d fires so far)\n",
+			RaidStructureName( at ), at.x, at.y, at.z, secs, g_fires_started );
+}
+
+static void RaidFiresFrame( float now )
+{
+	for( int i = 0; i < RAID_MAX_FIRES; i++ ) {
+		if( g_fires[i].until <= now )
+			continue;
+		const int big = g_fires[i].big;
+		if( now >= g_fires[i].next_flame ) {
+			g_fires[i].next_flame = now + RANDOM_FLOAT( 0.35f, 0.6f );
+			RaidFlame( g_fires[i].at + Vector( RANDOM_FLOAT( -40, 40 ), RANDOM_FLOAT( -40, 40 ), big ? 36 : 20 ),
+				big ? RANDOM_LONG( 14, 20 ) : RANDOM_LONG( 7, 10 ) );
+		}
+		if( now >= g_fires[i].next_smoke ) {
+			g_fires[i].next_smoke = now + ( big ? 0.7f : 1.1f );
+			RaidSmoke( g_fires[i].at + Vector( RANDOM_FLOAT( -24, 24 ), RANDOM_FLOAT( -24, 24 ), big ? 110 : 64 ),
+				big ? 45 : 25, 6 );
+		}
+	}
+}
+
+static void RaidFiresOut( void )
+{
+	for( int i = 0; i < RAID_MAX_FIRES; i++ )
+		g_fires[i].until = 0.0f;
+}
+
+/* A bomb or a crash: fireball, dirt or spray, smoke, shake, and real blast damage. On a deck or a roof it
+ * starts a fire; in the harbour it throws up a column of water instead. */
 static void RaidGroundBlast( const Vector &at, entvars_t *pevBy, float damage, float radius, int scale )
 {
 	TraceResult tr;
 	Vector o = at;
-	UTIL_TraceLine( o + Vector( 0, 0, 256 ), o - Vector( 0, 0, 1024 ), ignore_monsters, NULL, &tr );
+	const float floor = g_raid.arena.floor;
+	/* from high up, so a ship's superstructure or a hangar roof is what it lands on */
+	UTIL_TraceLine( Vector( o.x, o.y, floor + 1400.0f ), Vector( o.x, o.y, floor - 1024.0f ), ignore_monsters, NULL, &tr );
 	if( !tr.fAllSolid && tr.flFraction < 1.0f )
 		o.z = tr.vecEndPos.z;
-	RaidExplosion( o + Vector( 0, 0, 40 ), scale );
-	RaidStreaks( o, 18, 300 );
-	RaidSmoke( o + Vector( 0, 0, 64 ), 40, 8 );
+	const BOOL wet = o.z < floor - 8.0f && UTIL_PointContents( Vector( o.x, o.y, floor - 4.0f ) ) == CONTENTS_WATER;
+	if( wet ) {
+		o.z = floor;
+		RaidExplosion( o + Vector( 0, 0, 24 ), scale / 2 );
+		RaidSmoke( o + Vector( 0, 0, 48 ), 50, 14 );	/* white water and spray */
+		RaidSmoke( o + Vector( 0, 0, 140 ), 40, 18 );
+		if( RaidLog() )
+			ALERT( at_console, "AIRRAID SPLASH in the harbour at (%.0f %.0f)\n", o.x, o.y );
+	} else {
+		RaidExplosion( o + Vector( 0, 0, 40 ), scale );
+		RaidStreaks( o, 18, 300 );
+		RaidSmoke( o + Vector( 0, 0, 64 ), 40, 8 );
+		if( o.z > floor + 64.0f )
+			RaidStartFire( o, RANDOM_FLOAT( 26.0f, 36.0f ), 1 );
+	}
 	UTIL_ScreenShake( o, 8.0f, 120.0f, 0.9f, radius * 2.5f );
 	if( damage > 0.0f )
 		::RadiusDamage( o + Vector( 0, 0, 24 ), pevBy, pevBy, damage, radius, CLASS_NONE, DMG_BLAST );
@@ -458,7 +565,13 @@ void CPhStrafer::FireGuns( float s )
 			WRITE_COORD( tr.vecEndPos.y );
 			WRITE_COORD( tr.vecEndPos.z );
 		MESSAGE_END();
-		if( ( m_shot++ % 3 ) == 0 ) {
+		if( tr.vecEndPos.z > g_raid.arena.floor + 48.0f ) {
+			/* rounds on a deck or a roof: sparks off the steel, and now and then something catches */
+			if( ( m_shot++ % 2 ) == 0 )
+				RaidSparks( tr.vecEndPos );
+			if( RANDOM_LONG( 0, 39 ) == 0 )
+				RaidStartFire( tr.vecEndPos, RANDOM_FLOAT( 10.0f, 16.0f ), 0 );
+		} else if( ( m_shot++ % 3 ) == 0 ) {
 			RaidStreaks( tr.vecEndPos, 6, 180 );
 			RaidSmoke( tr.vecEndPos + Vector( 0, 0, 8 ), 6, 20 );
 		}
@@ -690,7 +803,10 @@ void CPhAirRaidArena::Spawn( void )
 #define AA_MODEL "sprites/ph_m2_aa_8dir.spr"	/* tools/ph_gameplay/build_aa_gun_sprite.py: 64 px = 97.6 units */
 #define AA_SCALE 1.52f	/* 64 px card */
 #define AA_CARD_DROP 14.0f			/* map origin is 40 above the floor; the card's ground is 26 below its centre */
-#define AA_VIEWMODEL "models/v_30cal.mdl"	/* what the gunner sees: DoD has no first-person M2, the .30 cal is closest */
+/* What the gunner sees: DoD has no first-person M2, so this is a card cut from the project's M2 capture
+ * (tools/ph_gameplay/build_m2_fp_sprite.py). The engine draws a sprite view model at the bottom of the screen
+ * (cl_game.c CL_GCDrawSpriteViewModel). It also spares the heap the .30 cal view model it replaces. */
+#define AA_VIEWMODEL "sprites/ph_m2_fp.spr"
 static const char *const AA_SND_FIRE = "ph/aa30cal.wav";
 static const char *const AA_SND_HOT = "ph/aa_overheat.wav";
 #define AA_MAX_GUNS 8
@@ -849,7 +965,7 @@ void CPhAAGun::Frame( float now )
 	/* hold the gunner in place; the gun follows his aim (studio pitch is negated) */
 	pl->pev->velocity = g_vecZero;
 	pev->angles = Vector( 0, pl->pev->v_angle.y, 0 );	/* the card turns with the gunner */
-	/* the .30 cal in view, not the Thompson, and the Thompson cannot fire */
+	/* the M2 card in view, not the Thompson, and the Thompson cannot fire */
 	pl->pev->viewmodel = MAKE_STRING( AA_VIEWMODEL );
 	if( pl->m_pActiveItem ) {
 		CBasePlayerWeapon *w = (CBasePlayerWeapon *)pl->m_pActiveItem->GetWeaponPtr();
@@ -950,6 +1066,7 @@ void DodAirRaid_Init( void )
 		Dod_CvarRegisterKeep( &ph_raid_waves );
 		Dod_CvarRegisterKeep( &ph_raid_startwave );
 		Dod_CvarRegisterKeep( &ph_probe_cpwalk );
+		Dod_CvarRegisterKeep( &ph_probe_fires );
 		Dod_CvarRegisterKeep( &ph_raid_tracers );
 		g_raid.registered = 1;
 	}
@@ -1175,6 +1292,7 @@ void DodAirRaid_Think( void )
 		CVAR_SET_FLOAT( "dod_bots", 0.0f );
 	if( CVAR_GET_FLOAT( "dod_grunts" ) != 0.0f )
 		CVAR_SET_FLOAT( "dod_grunts", 0.0f );
+	RaidFiresFrame( now );
 	CBasePlayer *targets[32];
 	const int people = RaidTargets( targets, 32 );
 	switch( g_raid.phase ) {
@@ -1188,6 +1306,18 @@ void DodAirRaid_Think( void )
 				? "Battleship Row, 7 December 1941\nAir raid! Man the guns and shoot them down"
 				: "Hickam Field, 7 December 1941\nAir raid! Take cover and shoot them down" );
 			EMIT_SOUND_DYN( ENT( targets[0]->pev ), CHAN_STATIC, RAID_SND_SIREN, 0.8f, ATTN_NONE, 0, 100 );
+			if( CVAR_GET_FLOAT( "ph_probe_fires" ) != 0.0f ) {
+				static const float spots[4][2] = { { -632, -1000 }, { 8, -1130 }, { 776, -1000 }, { 300, -600 } };
+				for( int i = 0; i < 4; i++ )
+					RaidGroundBlast( Vector( spots[i][0], spots[i][1], 0 ), targets[0]->pev, 0.0f, 300.0f, 40 );
+				/* and two in front of the defender, so a capture sees them burn */
+				UTIL_MakeVectors( targets[0]->pev->v_angle );
+				for( int i = 0; i < 2; i++ ) {
+					const Vector at = targets[0]->pev->origin + gpGlobals->v_forward * ( 700.0f + 500.0f * i )
+						+ gpGlobals->v_right * ( i ? 260.0f : -200.0f );
+					RaidStartFire( Vector( at.x, at.y, g_raid.arena.floor + 40.0f ), 40.0f, 1 );
+				}
+			}
 			ALERT( at_console, "AIRRAID start: %d defender(s) on the tarmac\n", people );
 		}
 		break;
@@ -1242,6 +1372,7 @@ void DodAirRaid_Think( void )
 		if( now >= g_raid.next_phase ) {
 			g_raid.phase = RAID_WAIT_PLAYER;
 			g_raid.wave = 0;
+			RaidFiresOut();
 		}
 		else if( now >= g_raid.next_score ) {
 			g_raid.next_score = now + 2.0f;	/* centre prints fade: keep the score up */

@@ -87,6 +87,21 @@
  void CL_GameCubeLeanEmitBrushEntities( void )
  {
  	static int log_n;
+@@ -2978,6 +3058,14 @@
+ 			{
+ 				clgame.viewent.model = NULL;
+ 				clgame.viewent.curstate.modelindex = 0;
++			}
++			/* A sprite view model (the Pearl Harbor AA gun's M2 card) is
++			 * drawn by the HUD pass (cl_game.c CL_GCDrawSpriteViewModel):
++			 * drop the studio gun, or the Thompson stayed in view under it. */
++			if( held && held->type == mod_sprite && clgame.viewent.model )
++			{
++				clgame.viewent.model = NULL;
++				clgame.viewent.curstate.modelindex = 0;
+ 			}
+ 			if( held && held->type == mod_studio && held->cache.data
+ 				&& clgame.viewent.model != held )
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -883,6 +883,8 @@
@@ -160,6 +175,60 @@
  	CL_SetFontRendermode( font );
  	CL_SetFontColor( font, colorDefault );
  	for( int i = 0; i < clgame.centerPrint.lines; i++ )
+@@ -1062,6 +1097,43 @@
+ #define GC_HUD_CALL( fmt, ... ) ((void)0)
+ #endif
+ 
++#if XASH_GAMECUBE
++/* A sprite as the view model (the Pearl Harbor AA gun's sprites/ph_m2_fp.spr,
++ * src/dod_airraid.cpp): DoD has no first-person M2 and no studio compiler is
++ * at hand, so the gunner's view is a card cut from the M2 capture, drawn at
++ * the bottom of the screen under the HUD. The studio view-model pass skips
++ * non-studio models, so nothing else draws it. */
++static void CL_GCDrawSpriteViewModel( void )
++{
++	model_t *vm;
++	model_t *saved;
++	int w = 0, h = 0;
++	float dw, dh;
++	byte color[4];
++
++	if( cl.intermission || cl.local.health <= 0 || cl.local.viewmodel <= 0 )
++		return;
++	vm = CL_ModelHandle( cl.local.viewmodel );
++	if( !vm || vm->type != mod_sprite )
++		return;
++	R_GetSpriteParms( &w, &h, NULL, 0, vm );
++	if( w <= 0 || h <= 0 )
++		return;
++	/* bottom on the screen edge, top (the muzzle) at the crosshair */
++	dh = clgame.scrInfo.iHeight * 0.5f;
++	dw = dh * (float)w / (float)h;
++	saved = clgame.ds.pSprite;
++	memcpy( color, clgame.ds.spriteColor, sizeof( color ));
++	clgame.ds.pSprite = vm;
++	clgame.ds.spriteColor[0] = clgame.ds.spriteColor[1] = clgame.ds.spriteColor[2] = clgame.ds.spriteColor[3] = 255;
++	ref.dllFuncs.GL_SetRenderMode( kRenderTransAlpha );
++	SPR_DrawGeneric( 0, ( clgame.scrInfo.iWidth - dw ) * 0.5f, clgame.scrInfo.iHeight - dh, dw, dh, NULL );
++	ref.dllFuncs.GL_SetRenderMode( kRenderNormal );
++	clgame.ds.pSprite = saved;
++	memcpy( clgame.ds.spriteColor, color, sizeof( color ));
++}
++#endif
++
+ void CL_DrawHUD( int state )
+ {
+ 	/* cinematic shot: frame stamp always, HUD only when cine_hud is set */
+@@ -1129,6 +1201,9 @@
+ 		if( !cl.intermission )
+ 			CL_DrawScreenFade ();
+ 		CL_HUD_TRACE( "fade done" );
++#if XASH_GAMECUBE
++		CL_GCDrawSpriteViewModel();
++#endif
+ 		CL_DrawCrosshair ();
+ 		CL_HUD_TRACE( "crosshair done" );
+ 		CL_DrawCenterPrint ();
 --- a/engine/client/titles.c
 +++ b/engine/client/titles.c
 @@ -536,7 +536,7 @@
@@ -225,7 +294,44 @@
  	if( gc_texreg_bytes > capacity )
 --- a/engine/platform/gamecube/vid_gamecube.c
 +++ b/engine/platform/gamecube/vid_gamecube.c
-@@ -18099,6 +18099,11 @@
+@@ -13827,6 +13827,20 @@
+ 	return true;
+ }
+ 
++/* Underwater veil for maps without packed water faces (ref/gx/r_gx_world.c
++ * R_GXDrawUnderwaterFog). The lean listen client has no world physent and no
++ * water level, so ask the server's world hull; on a remote client this is
++ * simply false. */
++qboolean GC_EyeInWater( const float *org )
++{
++	int cont;
++
++	if( !org || !SV_Active() || !sv.worldmodel )
++		return false;
++	cont = SV_TruePointContents( org );
++	return cont == CONTENTS_WATER || cont == CONTENTS_SLIME || cont == CONTENTS_LAVA;
++}
++
+ int GC_WorldDLStickyShotMarkCount( void )
+ {
+ 	return gc_wd_sticky_count;
+@@ -13926,11 +13940,11 @@
+ 				}
+ 			}
+ 		}
++		/* No surface in reach: leave no mark. The old fallback put a flat
++		 * quad 96 units out along the view, which on Battleship Row hung
++		 * in the sky as a dark slab in front of the AA gunner. */
+ 		if( !hit )
+-		{
+-			VectorMA( org, 96.0f, dir, pos );
+-			tr.fraction = 1.0f;
+-		}
++			return;
+ 	}
+ 	tex = CL_GCEnsureLeanShotDecal();
+ 	if( tex <= 0 )
+@@ -18099,6 +18113,11 @@
  		if( ( Sys_CheckParm( "-gcnewgame" ) || Sys_CheckParm( "-gcworldrender" ))
  			&& GC_UseGxWorldDraw() )
  			CL_GameCubeLeanEmitBrushEntities();
@@ -357,3 +463,63 @@
  	GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
  	R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
  
+--- a/ref/gx/r_gx_world.c
++++ b/ref/gx/r_gx_world.c
+@@ -9351,8 +9351,23 @@
+ 	float half, eye_dot;
+ 	u32 veil;
+ 
++	/* A GoldSrc map has no packed water faces (its water is baked into the
++	 * world DL). Ask the listen server's world hull whether the eye is in water
++	 * instead (the lean client never fills in its water level and its own
++	 * trace has no world physent): eyes under water get a murky harbour veil. Without it, on Battleship Row a player who
++	 * fell off the quay sank to the seabed and saw the sky through the
++	 * stripped harbour bottom, which looked like the world turned over. */
+ 	if( water_n <= 0 )
+-		return;
++	{
++		extern qboolean GC_EyeInWater( const float *org );
++
++		if( !GC_EyeInWater( tr.modelorg ))
++			return;
++		fog_rgb[0] = 38; fog_rgb[1] = 62; fog_rgb[2] = 66;
++		fog_start = 1.0f;
++		fog_end = 96.0f;
++		goto veil_draw;
++	}
+ 	for( wi = 0; wi < water_n; wi++ )
+ 	{
+ 		if( !GC_WaterFacePlane( wi, &upl, NULL ))
+@@ -9372,6 +9387,7 @@
+ 	GC_GetWaterFaceFogRange( under_wi, &fog_start, &fog_end, NULL, NULL );
+ 	if( fog_end < 8.0f )
+ 		fog_end = 8.0f;
++veil_draw:
+ 	AngleVectors( RI.rvp.viewangles, forward, right, up );
+ 	center[0] = tr.modelorg[0] + forward[0] * ( fog_end * 0.55f );
+ 	center[1] = tr.modelorg[1] + forward[1] * ( fog_end * 0.55f );
+@@ -11952,6 +11968,10 @@
+ 	color = R_GXGetTriColorRGBA();
+ 	color = ( color & 0xFFFFFF00u ) | (u32)(( alpha * 255 ) / 7 );
+ 
++	/* 2D pics never depth test: a 3D draw between two HUD pics of one
++	 * frame (the HUD 2D state is set up once a frame) left Z on, and the
++	 * Pearl Harbor M2 view card lost to the deck wherever the deck was. */
++	GX_SetZMode( GX_FALSE, GX_ALWAYS, GX_FALSE );
+ 	/* G184: SPR_DrawHoles / TransAlpha — punch RGB5A3 alpha==0 texels. */
+ 	holes = ( vid.rendermode == kRenderTransColor
+ 		|| vid.rendermode == kRenderTransAlpha );
+--- a/ref/gx/r_main.c
++++ b/ref/gx/r_main.c
+@@ -1128,7 +1128,10 @@
+ 		 * soft RGB565 path keeps the skip to save span cost. Cap sprites. */
+ 		if( !GC_IsLowMemoryMode() || GC_UseGxWorldDraw() )
+ 		{
+-			const int max_gx_sprites = GC_UseGxWorldDraw() ? 8 : 256;
++			/* Was 8 on the world display lists: the Pearl Harbor raid's six AA gun
++			 * cards and the aircraft took every slot, so no explosion, smoke or
++			 * fire sprite drew. A sprite is one GX quad; 32 is still cheap. */
++			const int max_gx_sprites = GC_UseGxWorldDraw() ? 32 : 256;
+ 			int gx_sprites = 0;
+ 
+ 			// then draw translucent entities
