@@ -5,6 +5,8 @@
 # --pad presses controller buttons after the screenshot, to drive menus: a comma list of BUTTON:SEC
 # (A B X Y Z START D_UP D_DOWN D_LEFT D_RIGHT, or WAIT to press nothing); after each press it waits SEC
 # seconds and saves OUT-01.png, OUT-02.png, ... With --clip the recording runs while the buttons are pressed.
+# A step @REGEX#N:SEC presses nothing until REGEX has matched N lines of the Dolphin log (up to 5 min), then
+# waits SEC: use it for boots and map loads, whose length varies with the host. No spaces or commas in REGEX.
 #   scripts/xvfb-shot.sh [--wait SEC] [--out FILE.png] [--pad A:5,D_DOWN:2] [--clip FILE.mp4] [--clip-secs SEC] [--user DIR] [ISO]
 set -euo pipefail
 WAIT=150; OUT=xvfb-shot.png; USERDIR=""; ISO=""; CLIP=""; CLIPSECS=15; PAD=""
@@ -65,9 +67,17 @@ xvfb-run -a -s "-screen 0 1280x960x24" bash -c '
 			-t "$CLIPSECS" -c:v libx264 -crf 23 -pix_fmt yuv420p "$CLIP" & C=$!
 	fi
 	i=0
+	set -f
 	for step in ${PAD//,/ }; do
 		b="${step%:*}"; i=$((i+1))
-		if [[ "$b" != WAIT ]]; then echo "PRESS $b" >&3; sleep 0.4; echo "RELEASE $b" >&3; fi
+		if [[ "$b" == @* ]]; then
+			re="${b#@}"; n="${re##*#}"; re="${re%#*}"
+			for ((t = 0; t < 300; t++)); do
+				(( $(grep -acE -e "$re" "$USERDIR/Logs/dolphin.log" 2>/dev/null || true) >= n )) && break
+				sleep 1
+			done
+			(( t < 300 )) || echo "warning: $b not seen in 300 s" >>"$USERDIR/stdout.log"
+		elif [[ "$b" != WAIT ]]; then echo "PRESS $b" >&3; sleep 0.4; echo "RELEASE $b" >&3; fi
 		sleep "${step#*:}"; import -window root "${OUT%.png}-$(printf %02d $i).png"
 	done
 	[[ -z "$C" ]] || wait $C || echo "warning: clip not recorded" >&2
