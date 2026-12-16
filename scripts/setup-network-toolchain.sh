@@ -28,6 +28,11 @@ export DEVKITPRO="$DEST/devkitpro" DEVKITPPC="$BASE/devkitPPC"
 for patch in libogc2-lwip-lean.patch libogc2-eth-rx-validate.patch libogc2-wiznet-link-wait.patch \
 		libogc2-lwip-netbuf.patch libogc2-iso-directory.patch libogc2-bba-probe-lock.patch libogc2-lwip-ring.patch; do
 	patch_path="$ROOT/scripts/patches/$patch"
+	# This one has grown since it was first applied: a toolchain holding the older version starts over from upstream.
+	if [[ "$patch" == libogc2-iso-directory.patch ]] \
+			&& ! git -C "$DEST/sources/libogc2" apply --check --reverse "$patch_path" 2>/dev/null; then
+		git -C "$DEST/sources/libogc2" checkout -- libiso9660/iso9660.c
+	fi
 	if git -C "$DEST/sources/libogc2" apply --check "$patch_path" 2>/dev/null; then
 		git -C "$DEST/sources/libogc2" apply "$patch_path"
 		PATCHED=1

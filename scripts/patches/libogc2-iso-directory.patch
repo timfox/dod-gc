@@ -1,6 +1,8 @@
+diff --git a/libiso9660/iso9660.c b/libiso9660/iso9660.c
+index 2a1e7e5..c94cda7 100644
 --- a/libiso9660/iso9660.c
 +++ b/libiso9660/iso9660.c
-@@ -175,40 +175,6 @@
+@@ -175,40 +175,6 @@ static void stat_entry(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, struct stat *st)
  	st->st_blocks = ((st->st_size + st->st_blksize - 1) & ~(st->st_blksize - 1)) / S_BLKSIZE;
  }
  
@@ -41,7 +43,7 @@
  static s32 read_direntry(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, u8 *buf)
  {
  	u8 extended_sectors = buf[OFFSET_EXTENDED];
-@@ -295,7 +261,7 @@
+@@ -295,7 +261,7 @@ static bool read_directory(MOUNT_DESCR *mdescr, DIR_ENTRY *dir_entry, PATH_ENTRY
  	return true;
  }
  
@@ -50,7 +52,7 @@
  {
  	bool found = false;
  	bool notFound = false;
-@@ -354,7 +320,7 @@
+@@ -354,10 +320,54 @@ static bool path_entry_from_path(MOUNT_DESCR *mdescr, PATH_ENTRY *path_entry, co
  	}
  
  	if (found)
@@ -59,18 +61,74 @@
  	return found;
  }
  
-@@ -382,7 +348,9 @@
- 		DIR_ENTRY *child = entry->children + childIdx;
- 		if (nl == strnlen(child->name, ISO_MAXPATHLEN) && !strncasecmp(base, child->name, nl))
- 		{
--			memcpy(entry, child, sizeof(DIR_ENTRY));
-+			DIR_ENTRY match = *child;
-+			free(entry->children);
-+			*entry = match;
- 			return true;
++/* Look one file up without listing its directory: records are compared as they are read, so the lookup needs
++ * one entry of heap however many files the directory holds. On failure the caller frees entry->children. */
++static bool find_file_in_directory(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, PATH_ENTRY *parent, const char *base)
++{
++	u32 sector = parent->table_entry.sector;
++	u32 remaining = 0;
++	u32 sector_offset = 0;
++	u32 nl = strlen(base);
++
++	do
++	{
++		if (__read(mdescr, mdescr->cluster_buffer, (u64) sector * SECTOR_SIZE + sector_offset, (SECTOR_SIZE - sector_offset)) != (SECTOR_SIZE - sector_offset))
++			return false;
++		int offset = read_direntry(mdescr, entry, mdescr->cluster_buffer);
++		if (offset == -1)
++			return false;
++		if (entry->fileCount)
++		{
++			DIR_ENTRY match = *entry->children;
++			if (nl == strnlen(match.name, ISO_MAXPATHLEN) && !strncasecmp(base, match.name, nl))
++			{
++				free(entry->children);
++				*entry = match;
++				return true;
++			}
++			entry->fileCount = 0;
++		}
++		if (!remaining)
++		{
++			remaining = entry->size;
++			entry->path_entry = parent;
++		}
++		sector_offset += offset;
++		if (sector_offset >= SECTOR_SIZE || !mdescr->cluster_buffer[offset])
++		{
++			remaining -= SECTOR_SIZE;
++			sector_offset = 0;
++			sector++;
++		}
++	} while (remaining > 0);
++
++	return false;
++}
++
+ static bool find_in_directory(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, PATH_ENTRY *parent, const char *base)
+ {
+ 	u32 childIdx;
+@@ -375,18 +385,7 @@ static bool find_in_directory(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, PATH_ENTRY
  		}
  	}
-@@ -394,7 +362,7 @@
+ 
+-	if (!read_directory(mdescr, entry, parent))
+-		return false;
+-	for (childIdx = 0; childIdx < entry->fileCount; childIdx++)
+-	{
+-		DIR_ENTRY *child = entry->children + childIdx;
+-		if (nl == strnlen(child->name, ISO_MAXPATHLEN) && !strncasecmp(base, child->name, nl))
+-		{
+-			memcpy(entry, child, sizeof(DIR_ENTRY));
+-			return true;
+-		}
+-	}
+-	return false;
++	return find_file_in_directory(mdescr, entry, parent, base);
+ }
+ 
+ static bool entry_from_path(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, const char *const_path)
+@@ -394,7 +393,7 @@ static bool entry_from_path(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, const char *c
  	u32 len;
  	bool found = false;
  	char *path, *dir, *base;
@@ -79,7 +137,7 @@
  
  	memset(entry, 0, sizeof(DIR_ENTRY));
  
-@@ -402,22 +370,30 @@
+@@ -402,22 +401,30 @@ static bool entry_from_path(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, const char *c
  		const_path = strchr(const_path, ':') + 1;
  
  	path = strdup(const_path);
