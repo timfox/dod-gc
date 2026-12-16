@@ -299,8 +299,57 @@ static void test_vehicles(void)
 	assert(!strcmp(path, "models/film/panzer4.mdl"));
 }
 
+static void test_looks(void)
+{
+	static DodFilmCast cast, again;
+	char err[96];
+	DodFilmLook a, b, c, d;
+	int i, heads[5] = { 0 }, distinct = 0;
+	unsigned seen[64];
+	assert(DodFilm_ParseCast(&cast, "act 1\nlooks 7\nactor miller allies rifleman\nkey 0 0 0 0 0 stand\nactor kurz axis look 12\n"
+		"key 0 0 0 0 0 stand\nactor stein axis mg look 3\nkey 0 0 0 0 0 stand\n", err, sizeof(err)) == 3);
+	assert(cast.look_seed == 7);
+	assert(cast.actors[0].look == 0 && cast.actors[1].look == 12 && cast.actors[2].look == 3);
+	assert(cast.actors[1].player_class == 0 && cast.actors[2].player_class == 5);
+	/* repeatable: the same man in another shot of the same plan looks the same */
+	assert(DodFilm_ParseCast(&again, "act 1\nlooks 7\nactor miller allies\nkey 0 0 0 0 0 stand\n", err, sizeof(err)) == 1);
+	DodFilm_ActorLook(&cast, &cast.actors[0], &a);
+	DodFilm_ActorLook(&again, &again.actors[0], &b);
+	assert(a.who == b.who && !memcmp(a.tint, b.tint, 3));
+	/* another seed re-rolls him */
+	again.look_seed = 8;
+	DodFilm_ActorLook(&again, &again.actors[0], &c);
+	assert(c.who != a.who || memcmp(c.tint, a.tint, 3));
+	/* an explicit look wins over the name */
+	DodFilm_ActorLook(&cast, &cast.actors[1], &d);
+	assert(d.who >= 1 && d.who <= 420);
+	/* tints stay subtle, and 64 men spread over every head */
+	for (i = 0; i < 64; ++i) {
+		DodFilmActor man;
+		int k, dup = 0;
+		memset(&man, 0, sizeof(man));
+		snprintf(man.name, sizeof(man.name), "a%d", i);
+		DodFilm_ActorLook(&cast, &man, &a);
+		for (k = 0; k < 3; ++k)
+			assert(a.tint[k] >= 100 && a.tint[k] <= 145);
+		heads[a.who % 5]++;
+		for (k = 0; k < distinct; ++k)
+			dup |= seen[k] == a.who;
+		if (!dup)
+			seen[distinct++] = a.who;
+	}
+	for (i = 0; i < 5; ++i)
+		assert(heads[i] >= 4);
+	assert(distinct >= 50);
+	assert(DodFilm_ParseCast(&cast, "act 1\nactor a axis look\n", err, sizeof(err)) < 0);
+	assert(DodFilm_ParseCast(&cast, "act 1\nactor a axis look 0\n", err, sizeof(err)) < 0);
+	assert(DodFilm_ParseCast(&cast, "act 1\nactor a axis mg hat 2\n", err, sizeof(err)) < 0);
+	assert(DodFilm_ParseCast(&cast, "act 1\nactor a axis dancer\n", err, sizeof(err)) < 0);
+}
+
 int main(void)
 {
+	test_looks();
 	test_vehicles();
 	test_named_sequences();
 	test_parse();

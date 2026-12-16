@@ -52,6 +52,7 @@ static float g_film_last;
 static float g_film_fx_clock;	/* the shot time fx have been fired up to */
 static char g_film_shot[32];
 static int g_film_commands_added;
+static int g_film_look_logged;	/* "FILM LOOK" lines this cast (the first few prove the variants) */
 static int g_film_precached[4];	/* by DodTeam */
 /* The class guns cine/cast.txt asked for ("gun <team> <class>" lines), by DodTeam and DodClass.
  * Each costs a file read and a resident mesh, so a side carries at most DOD_FILM_GUNS_PER_SIDE
@@ -810,6 +811,7 @@ static void DodFilm_CastCommand( void )
 		memset( &g_film_cast, 0, sizeof( g_film_cast ) );
 		return;
 	}
+	g_film_look_logged = 0;
 	float preroll = CMD_ARGC() > 2 ? (float)atof( CMD_ARGV( 2 ) ) : 0.0f;
 	g_film_start = gpGlobals->time + ( preroll > 0.0f ? preroll : 0.0f );
 	g_film_last = gpGlobals->time - g_film_start;	/* shot time, as DodFilm_Think keeps it */
@@ -857,6 +859,7 @@ static void DodFilm_CastCommand( void )
 		ent->pev->iuser4 = DODGC_FILM_ACTOR_TAG;
 		SET_MODEL( ent->edict(), model );
 		if( vehicle ) {
+			ent->pev->rendercolor = g_vecZero;	/* a reused soldier's shade must not tint a tank */
 			ent->pev->body = 0;
 			ent->pev->weaponmodel = 0;
 			ent->pev->sequence = 0;
@@ -879,7 +882,20 @@ static void DodFilm_CastCommand( void )
 		}
 		const char *body = DodGC_BodyModelForTeam( (DodTeam)a->team );
 		DodClass cls = a->player_class > DOD_CLASS_NONE ? (DodClass)a->player_class : DOD_CLASS_RIFLEMAN;
-		ent->pev->body = Dod_PlayerBodyValue( body, cls, i + 1 );
+		/* His own face, helmet and uniform shade, from his look (his name unless the plan gave one):
+		 * the same man looks the same in every shot, and no two neighbours are clones. */
+		DodFilmLook look;
+		DodFilm_ActorLook( &g_film_cast, a, &look );
+		ent->pev->body = Dod_PlayerBodyValue( body, cls, (int)look.who );
+		ent->pev->rendermode = kRenderNormal;
+		ent->pev->rendercolor.x = look.tint[0];
+		ent->pev->rendercolor.y = look.tint[1];
+		ent->pev->rendercolor.z = look.tint[2];
+		if( g_film_look_logged < 6 ) {
+			g_film_look_logged++;
+			ALERT( at_console, "FILM LOOK %s: look %u who %u tint %d %d %d\n", a->name, a->look, look.who,
+				look.tint[0], look.tint[1], look.tint[2] );
+		}
 		/* The engine draws weaponmodel on the actor's hand bones, as it does for a player. */
 		const char *gun = DodFilm_WeaponModel( a->team, cls );
 		ent->pev->weaponmodel = gun ? MAKE_STRING( gun ) : 0;	/* a reused actor may have carried another */
