@@ -1,0 +1,116 @@
+--- a/libiso9660/iso9660.c
++++ b/libiso9660/iso9660.c
+@@ -175,40 +175,6 @@
+ 	st->st_blocks = ((st->st_size + st->st_blksize - 1) & ~(st->st_blksize - 1)) / S_BLKSIZE;
+ }
+ 
+-static char* basename(char *path)
+-{
+-	s32 i;
+-
+-	for (i = strlen(path) - 1; i >= 0; i--)
+-	{
+-		if (path[i] == DIR_SEPARATOR)
+-			return path + i + 1;
+-	}
+-	return path;
+-}
+-
+-static char* dirname(char *path)
+-{
+-	size_t i, j;
+-	char *result = strdup(path);
+-
+-	j = strlen(result) - 1;
+-	if (j < 0)
+-		return result;
+-
+-	for (i = j; i >= 0; i--)
+-	{
+-		if (result[i] == DIR_SEPARATOR)
+-		{
+-			result[i] = '\0';
+-			return result;
+-		}
+-	}
+-
+-	result[0] = '\0';
+-	return result;
+-}
+-
+ static s32 read_direntry(MOUNT_DESCR *mdescr, DIR_ENTRY *entry, u8 *buf)
+ {
+ 	u8 extended_sectors = buf[OFFSET_EXTENDED];
+@@ -295,7 +261,7 @@
+ 	return true;
+ }
+ 
+-static bool path_entry_from_path(MOUNT_DESCR *mdescr, PATH_ENTRY *path_entry, const char *path)
++static bool path_entry_from_path(MOUNT_DESCR *mdescr, PATH_ENTRY **path_entry, const char *path)
+ {
+ 	bool found = false;
+ 	bool notFound = false;
+@@ -354,7 +320,7 @@
+ 	}
+ 
+ 	if (found)
+-		memcpy(path_entry, entry, sizeof(PATH_ENTRY));
++		*path_entry = entry;
+ 	return found;
+ }
+ 
+@@ -382,7 +348,9 @@
+ 		DIR_ENTRY *child = entry->children + childIdx;
+ 		if (nl == strnlen(child->name, ISO_MAXPATHLEN) && !strncasecmp(base, child->name, nl))
+ 		{
+-			memcpy(entry, child, sizeof(DIR_ENTRY));
++			DIR_ENTRY match = *child;
++			free(entry->children);
++			*entry = match;
+ 			return true;
+ 		}
+ 	}
+@@ -394,7 +362,7 @@
+ 	u32 len;
+ 	bool found = false;
+ 	char *path, *dir, *base;
+-	PATH_ENTRY parent_entry;
++	PATH_ENTRY *parent_entry;
+ 
+ 	memset(entry, 0, sizeof(DIR_ENTRY));
+ 
+@@ -402,22 +370,30 @@
+ 		const_path = strchr(const_path, ':') + 1;
+ 
+ 	path = strdup(const_path);
++	if (!path)
++		return false;
+ 	len = strlen(path);
+ 	while (len > 1 && path[len - 1] == DIR_SEPARATOR)
+ 		path[--len] = '\x00';
+ 
+-	dir = dirname(path);
+-	base = basename(path);
++	dir = path;
++	base = strrchr(path, DIR_SEPARATOR);
++	if (base)
++		*base++ = '\0';
++	else
++	{
++		base = path;
++		dir = "";
++	}
+ 	if (!path_entry_from_path(mdescr, &parent_entry, dir))
+ 		goto done;
+ 
+-	found = find_in_directory(mdescr, entry, &parent_entry, base);
++	found = find_in_directory(mdescr, entry, parent_entry, base);
+ 	if (!found && entry->children)
+ 		free(entry->children);
+ 
+ done:
+ 	free(path);
+-	free(dir);
+ 	return found;
+ }
+ 

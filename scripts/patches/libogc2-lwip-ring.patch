@@ -1,0 +1,63 @@
+diff --git a/lwip/arch/gc/netif/gcif.c b/lwip/arch/gc/netif/gcif.c
+index 864daed..692e480 100644
+--- a/lwip/arch/gc/netif/gcif.c
++++ b/lwip/arch/gc/netif/gcif.c
+@@ -162,7 +162,7 @@
+ 
+ #define BBA_INIT_TLBP	0x00
+ #define BBA_INIT_BP		0x01
+-#define BBA_INIT_RHBP	0x10
++#define BBA_INIT_RHBP	0x0f /* inclusive last page of the 4 KiB adapter */
+ #define BBA_INIT_RWP	BBA_INIT_BP
+ #define BBA_INIT_RRP	BBA_INIT_BP
+ 
+@@ -573,6 +573,26 @@ static err_t __bba_start_tx(struct netif *dev,struct pbuf *p,struct ip_addr *ipa
+ 	return etharp_output(dev,ipaddr,p);
+ }
+ 
++/* The hardware receive ring starts above the register page. Each EXI
++ * transfer is linear, even when the packet wraps to the first RX page. */
++static u16 bba_read_ring(u16 pos, u8 *out, u32 len)
++{
++	const u32 end = (BBA_INIT_RHBP + 1) << 8;
++	while(len) {
++		u32 chunk = end - pos;
++		if(chunk > len) chunk = len;
++		bba_select();
++		bba_insregister(pos);
++		bba_insdata(out,chunk);
++		bba_deselect();
++		out += chunk;
++		len -= chunk;
++		pos += chunk;
++		if(pos == end) pos = BBA_INIT_BP << 8;
++	}
++	return pos;
++}
++
+ static err_t bba_start_rx(struct netif *dev,u32 budget)
+ {
+ 	s32 size;
+@@ -587,6 +607,7 @@ static err_t bba_start_rx(struct netif *dev,u32 budget)
+ 	rwp = bba_in12(BBA_RWP);
+ 	rrp = bba_in12(BBA_RRP);
+ 	while(recvd<budget && rrp!=rwp) {
++		if(rrp < BBA_INIT_BP || rrp > BBA_INIT_RHBP) break;
+ 		LWIP_DEBUGF(NETIF_DEBUG,("bba_start_rx(%04x,%04x)\n",rrp,rwp));
+ 		bba_ins(rrp<<8,(void*)(&cur_descr),sizeof(struct bba_descr));
+ 		le32_to_cpus((u32*)((void*)(&cur_descr)));
+@@ -612,13 +633,7 @@ static err_t bba_start_rx(struct netif *dev,u32 budget)
+ 		p = pbuf_alloc(PBUF_RAW,size,PBUF_POOL);
+ 		if(p) {
+ 			for(tmp=p;tmp!=NULL;tmp=tmp->next) {
+-				size = tmp->len;
+-
+-				bba_select();
+-				bba_insregister(pos);
+-				bba_insdata(tmp->payload,size);
+-				bba_deselect();
+-				pos += size;
++				pos = bba_read_ring(pos,tmp->payload,tmp->len);
+ 			}
+ 			dev->input(p,dev);
+ 		} else

@@ -138,10 +138,18 @@ if (( ! ISO_ONLY )); then
 			--remove-section=.eh_frame --remove-section='.eh_frame.*' "$archive"
 	done
 
+	# The Ethernet stack shares MEM1 with the executable and the game heap.
+	# Use waf's custom-flags profile so release's -O3 cannot override -Os.
+	engine_args=(--game-profile=dod)
+	if [[ "$XASH_GAMECUBE_LINK_BBA" == 1 ]]; then
+		export CFLAGS="${CFLAGS:-} -Os -g -fvisibility=hidden -fno-asynchronous-unwind-tables -fno-unwind-tables"
+		export CXXFLAGS="${CXXFLAGS:-} -Os -g -fvisibility=hidden -fno-asynchronous-unwind-tables -fno-unwind-tables"
+		engine_args+=(-T none)
+	fi
 	# Build DOL only inside the engine tree; disc packaging happens here with dodgc.iso.
 	XASH3D_GC_SKIP_DISC_BUILD=1 \
 	HLSDK_GAMECUBE_GAMEDIR=dod \
-		bash scripts/build-gamecube.sh --game-profile=dod
+		bash scripts/build-gamecube.sh "${engine_args[@]}"
 
 	if [[ ! -f "$ENGINE_DOL" ]]; then
 		echo "error: expected $ENGINE_DOL after build" >&2
@@ -172,7 +180,10 @@ echo "    data=$DODGC_CONTENT_DOD  gamedir=dod  cache=$XASH3D_GC_ISO_CACHE"
 BUILD_DATA="$XASH3D_GC_ISO_CACHE/dod"
 BUILD_VALVE="$XASH3D_GC_ISO_CACHE/valve"
 mkdir -p "$BUILD_DATA"
-rsync -a --delete "$DODGC_CONTENT_DOD/" "$BUILD_DATA/"
+# MainUI supplies English menu strings. Loading the 90 KiB retail dictionary
+# stalls the full-disc menu before the first frame on a 24 MiB GameCube.
+rsync -a --delete --delete-excluded --exclude '/resource/dod_english.txt' \
+	"$DODGC_CONTENT_DOD/" "$BUILD_DATA/"
 cat > "$BUILD_DATA/game.cfg" <<'EOF'
 mp_teamplay 1
 mp_teamlist "Allies;Axis"
