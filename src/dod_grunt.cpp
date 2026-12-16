@@ -268,7 +268,17 @@ static CDodGrunt *GruntDress( int i, int team )
 	e->pev->iuser4 = DODGC_FILM_ACTOR_TAG;
 	SET_MODEL( e->edict(), model );
 	UTIL_SetSize( e->pev, Vector( -16, -16, -36 ), Vector( 16, 16, 36 ) );
-	e->pev->body = Dod_PlayerBodyValue( body, DOD_CLASS_RIFLEMAN, i + 1 );
+	{
+		/* a face, helmet and uniform shade of his own (dod_film.h DodFilm_ActorLook), fixed by his slot */
+		DodFilmActor man;
+		DodFilmLook look;
+		memset( &man, 0, sizeof( man ));
+		man.look = (unsigned)( i * 4 + team + 1 );
+		DodFilm_ActorLook( NULL, &man, &look );
+		e->pev->body = Dod_PlayerBodyValue( body, DOD_CLASS_RIFLEMAN, (int)look.who );
+		e->pev->rendermode = kRenderNormal;
+		e->pev->rendercolor = Vector( look.tint[0], look.tint[1], look.tint[2] );
+	}
 	const DodWeaponDef *gun = Dod_ClassWeaponDef( (DodTeam)team, DOD_CLASS_RIFLEMAN );
 	e->pev->weaponmodel = gun && gun->player_model && gun->player_model[0] ? MAKE_STRING( gun->player_model ) : 0;
 	e->m_slot = i;

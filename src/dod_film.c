@@ -241,6 +241,39 @@ static int class_from_name(const char *s)
 	return -1;
 }
 
+/* FNV-1a of the name, then a 32-bit finaliser so neighbouring seeds and names spread over every bit. */
+static unsigned look_mix(unsigned h)
+{
+	h ^= h >> 16;
+	h *= 0x7feb352du;
+	h ^= h >> 15;
+	h *= 0x846ca68bu;
+	h ^= h >> 16;
+	return h;
+}
+
+void DodFilm_ActorLook(const DodFilmCast *cast, const DodFilmActor *actor, DodFilmLook *out)
+{
+	unsigned h = 2166136261u;
+	int bright, warm;
+	const char *c;
+	if (!out)
+		return;
+	if (actor && actor->look)
+		h = actor->look;
+	else if (actor)
+		for (c = actor->name; *c; ++c)
+			h = (h ^ (unsigned char)*c) * 16777619u;
+	h = look_mix(h ^ (cast ? look_mix(cast->look_seed + 0x9e3779b9u) : 0u));
+	/* 420 = lcm of every body's head and helmet counts (3, 4, 5, 6, 7, 2): each pair comes up equally */
+	out->who = 1u + h % 420u;
+	bright = (int)((h >> 9) % 21u) - 13;	/* -13..+7: more worn and dirty than new */
+	warm = (int)((h >> 17) % 11u) - 5;	/* -5..+5: cooler grey-green to warmer khaki */
+	out->tint[0] = (unsigned char)(128 + bright + warm);
+	out->tint[1] = (unsigned char)(128 + bright);
+	out->tint[2] = (unsigned char)(128 + bright - warm - (warm > 0 ? warm / 2 : 0));
+}
+
 void DodFilm_VehiclePath(const char *name, char *out, int size)
 {
 	const size_t n = strlen(name);
@@ -297,12 +330,37 @@ int DodFilm_ParseCast(DodFilmCast *cast, const char *text, char *err, int err_si
 			team = team_from_name(tok[2]);
 			if (!team)
 				return set_err(err, err_size, lineno, "team must be allies or axis");
-			if (ntok >= 4 && (cls = class_from_name(tok[3])) < 0)
-				return set_err(err, err_size, lineno, "unknown class");
-			cur = &cast->actors[cast->actor_count++];
-			snprintf(cur->name, sizeof(cur->name), "%s", tok[1]);
-			cur->team = team;
-			cur->player_class = cls;
+			{
+				int t = 3;
+				unsigned look = 0;
+				if (ntok > t && strcmp(tok[t], "look")) {
+					if ((cls = class_from_name(tok[t])) < 0)
+						return set_err(err, err_size, lineno, "unknown class");
+					++t;
+				}
+				if (ntok > t) {
+					char *end = 0;
+					if (strcmp(tok[t], "look") || t + 1 >= ntok)
+						return set_err(err, err_size, lineno, "actor takes only a class and look <n> after its team");
+					look = (unsigned)strtoul(tok[t + 1], &end, 10);
+					if (!end || *end || !look)
+						return set_err(err, err_size, lineno, "look needs a number above 0");
+					t += 2;
+				}
+				if (ntok > t)
+					return set_err(err, err_size, lineno, "actor takes only a class and look <n> after its team");
+				cur = &cast->actors[cast->actor_count++];
+				snprintf(cur->name, sizeof(cur->name), "%s", tok[1]);
+				cur->team = team;
+				cur->player_class = cls;
+				cur->look = look;
+			}
+			continue;
+		}
+		if (!strcmp(tok[0], "looks")) {
+			if (ntok < 2)
+				return set_err(err, err_size, lineno, "looks needs a seed");
+			cast->look_seed = (unsigned)strtoul(tok[1], 0, 10);
 			continue;
 		}
 		if (!strcmp(tok[0], "vehicle")) {
