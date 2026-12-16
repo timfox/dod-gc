@@ -6,7 +6,8 @@
  * cine/<shot>.act, written by a film plan:
  *
  *   act 1
- *   actor <name> <allies|axis> [class]
+ *   looks <seed>                                   (optional, mixes into every look below)
+ *   actor <name> <allies|axis> [class] [look <n>]
  *   key <t> <x> <y> <z> <yaw|-> <pose> [<sequence> [loop|once|upper|upperloop [bare|pistol]]]
  *   ...
  *   fx <t> <kind> <x> <y> <z> [scale]
@@ -114,6 +115,9 @@ typedef struct {
 	float aim[3];
 	/* "show <t0> <t1>" on a vehicle line: drawn only from t0 to t1 (seconds of the shot); always by default. */
 	float show[2];
+	/* "look <n>" on an actor line: which face, helmet and uniform shade he wears (DodFilm_ActorLook).
+	 * 0 (none given) takes it from his name, so the same man looks the same in every shot. */
+	unsigned look;
 } DodFilmActor;
 
 typedef enum {
@@ -145,7 +149,22 @@ typedef struct {
 	char prop_names[DOD_FILM_MAX_PROPS][DOD_FILM_NAME];	/* held props, "prop:<name>" on a key */
 	int fx_count;
 	DodFilmFx fx[DOD_FILM_MAX_FX];	/* sorted by time once parsed */
+	/* "looks <seed>": mixed into every actor's look. A plan writes one seed per episode, so a man keeps
+	 * his face from shot to shot and another seed re-rolls the whole cast, repeatably. */
+	unsigned look_seed;
 } DodFilmCast;
+
+/* An actor's personal variant: the same look number gives the same man every time.
+ *   who   - the player index the body bodygroups are picked with (Dod_PlayerBodyValue): head and helmet
+ *   tint  - his uniform shade, rgb with 128 = unchanged (about 0.88-1.07 bright, a little warmer or
+ *           cooler: sun-faded, new issue, dirty). The engine multiplies his studio light by tint / 128
+ *           (xash3d-gc r_studio.c, film actors only), so it costs no texture memory. */
+typedef struct {
+	unsigned who;
+	unsigned char tint[3];
+} DodFilmLook;
+
+void DodFilm_ActorLook(const DodFilmCast *cast, const DodFilmActor *actor, DodFilmLook *out);
 
 /* Where an actor is at time t: origin, facing and pose. Before the first key it
  * holds the first, after the last it holds the last. moving is 1 while the actor
