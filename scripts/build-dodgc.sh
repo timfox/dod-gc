@@ -98,13 +98,14 @@ if (( ! ISO_ONLY )); then
 	# playermove_t array caps for both the engine and the game DLL (one value, exported to both builds; the
 	# stock 600/64 makes two ~317 KiB static copies). Set either to "stock" to keep 600 / 64.
 	# World-array spill (KiB) differs per map: dod_escape and dod_donner need 288 (392 exhausts their heap), avalanche needs >=288 and runs at the
-	# engine default of 392; dod_kalt also needs the default 392 (288 drops the world and HUD, only sky shows). An explicit XASH_GC_WORLD_SPILL_KIB always wins; maps not listed keep the engine default. dod_glider at 288 is fatal at boot (cvar OOM, 46 mem FAIL), so it keeps the default. dod_switch has no working static spill: 392 is a null-deref exception, 288 fatals on the 307 KB world texinfo alloc.
+	# engine default of 392; dod_kalt also needs the default 392 (288 drops the world and HUD, only sky shows). An explicit XASH_GC_WORLD_SPILL_KIB always wins; maps not listed keep the engine default. dod_glider at 288 is fatal at boot (cvar OOM, 46 mem FAIL), so it keeps the default.
 	if [[ -z "${XASH_GC_WORLD_SPILL_KIB:-}" && -n "${SMOKE_MAP:-}" ]]; then
 		case "$SMOKE_MAP" in
 			dod_escape|dod_donner) export XASH_GC_WORLD_SPILL_KIB=288 ;;
 			dod_forest) export XASH_GC_WORLD_SPILL_KIB=352 ;; # 288 leaves no room for the world display-list chunk cache (sky only)
 			dod_caen|dod_anzio) export XASH_GC_WORLD_SPILL_KIB=264 ;; # both run out of heap during client init at 288
 			dod_chemille) export XASH_GC_WORLD_SPILL_KIB=240 ;; # 288/264 run out of heap during client init, 304 takes an invalid read
+			dod_switch) export XASH_GC_WORLD_SPILL_KIB=288 ;; # the default 392 runs out of heap at boot
 			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=360 ;; # 296 leaves no room for the world display-list chunk cache (sky only)
 		esac
 	fi
