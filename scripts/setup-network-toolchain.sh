@@ -25,7 +25,8 @@ export DEVKITPRO="$DEST/devkitpro" DEVKITPPC="$BASE/devkitPPC"
 # Lean lwIP pools (PBUF_POOL_SIZE 24, MEM_SIZE 64K): the stock desktop-sized pools cost
 # ~420 KiB of MEM1 .bss and starve the engine heap on BBA-linked builds. Idempotent.
 # Order matters: the link-wait patch is made on top of the receive fix.
-for patch in libogc2-lwip-lean.patch libogc2-eth-rx-validate.patch libogc2-wiznet-link-wait.patch; do
+for patch in libogc2-lwip-lean.patch libogc2-eth-rx-validate.patch libogc2-wiznet-link-wait.patch \
+		libogc2-lwip-netbuf.patch libogc2-iso-directory.patch libogc2-bba-probe-lock.patch libogc2-lwip-ring.patch; do
 	patch_path="$ROOT/scripts/patches/$patch"
 	if git -C "$DEST/sources/libogc2" apply --check "$patch_path" 2>/dev/null; then
 		git -C "$DEST/sources/libogc2" apply "$patch_path"
@@ -52,6 +53,6 @@ cp "$DEST/sources/libfat/include/"*.h "$DEVKITPRO/libogc2/gamecube/include/"
 {
 	printf 'libogc2=%s\nlibfat=%s\n' "$OGC_REV" "$FAT_REV"
 	"$DEVKITPPC/bin/powerpc-eabi-gcc" --version | head -1
-	sha256sum "$DEVKITPRO/libogc2/gamecube/lib/libbba.a"
+	sha256sum "$DEVKITPRO/libogc2/gamecube/lib/libbba.a" "$DEVKITPRO/libogc2/gamecube/lib/libiso9660.a"
 } > "$DEST/versions.txt"
 echo "Native network toolchain ready: $DEVKITPRO"

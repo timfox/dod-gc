@@ -1,0 +1,40 @@
+--- a/lwip/arch/gc/netif/gcif.c
++++ b/lwip/arch/gc/netif/gcif.c
+@@ -755,18 +755,6 @@
+ 	return ERR_OK;
+ }
+ 
+-static err_t bba_probe(struct netif *dev)
+-{
+-	u32 cid;
+-	err_t ret;
+-
+-	cid = __bba_read_cid();
+-	if(cid!=BBA_CID) return ERR_NODEV;
+-
+-	ret = bba_init_one(dev);
+-	return ret;
+-}
+-
+ static u32 bba_calc_response(struct bba_priv *priv,u32 val)
+ {
+ 	u8 i0,i1,i2,i3;
+@@ -861,6 +849,9 @@
+ 	struct bba_priv *priv = NULL;
+ 
+ 	LWIP_DEBUGF(NETIF_DEBUG, ("bba_init()\n"));
++
++	/* EXI_GetID acquires the channel lock if no cached ID exists. */
++	if (__bba_read_cid() != BBA_CID) return ERR_NODEV;
+ 
+ 	priv = (struct bba_priv*)mem_malloc(sizeof(struct bba_priv));
+ 	if(!priv) {
+@@ -889,7 +880,7 @@
+ 	LWIP_DEBUGF(NETIF_DEBUG, ("bba_init(call EXI_RegisterEXICallback())\n"));
+ 	EXI_RegisterEXICallback(EXI_CHANNEL_2,bba_event_handler);
+ 
+-	ret = bba_probe(dev);
++	ret = bba_init_one(dev);
+ 	if(ret!=ERR_OK) {
+ 		EXI_RegisterEXICallback(EXI_CHANNEL_2,NULL);
+ 		__bba_exi_wake(priv);
