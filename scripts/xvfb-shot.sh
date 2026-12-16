@@ -2,13 +2,17 @@
 # Boot an ISO in Dolphin on a private virtual display (no desktop session or GPU needed) and save one
 # full-resolution screenshot after a delay. --clip also records the game picture to an H.264 MP4
 # (15 s unless --clip-secs says otherwise), starting right after the screenshot.
-#   scripts/xvfb-shot.sh [--wait SEC] [--out FILE.png] [--clip FILE.mp4] [--clip-secs SEC] [--user DIR] [ISO]
+# --pad presses controller buttons after the screenshot, to drive menus: a comma list of BUTTON:SEC
+# (A B X Y Z START D_UP D_DOWN D_LEFT D_RIGHT, or WAIT to press nothing); after each press it waits SEC
+# seconds and saves OUT-01.png, OUT-02.png, ... With --clip the recording runs while the buttons are pressed.
+#   scripts/xvfb-shot.sh [--wait SEC] [--out FILE.png] [--pad A:5,D_DOWN:2] [--clip FILE.mp4] [--clip-secs SEC] [--user DIR] [ISO]
 set -euo pipefail
-WAIT=150; OUT=xvfb-shot.png; USERDIR=""; ISO=""; CLIP=""; CLIPSECS=15
+WAIT=150; OUT=xvfb-shot.png; USERDIR=""; ISO=""; CLIP=""; CLIPSECS=15; PAD=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--wait) WAIT="$2"; shift ;;
 		--out) OUT="$(readlink -m "$2")"; shift ;;
+		--pad) PAD="$2"; shift ;;
 		--clip) CLIP="$(readlink -m "$2")"; shift ;;
 		--clip-secs) CLIPSECS="$2"; shift ;;
 		--user) USERDIR="$(readlink -m "$2")"; shift ;;
@@ -36,16 +40,36 @@ INI
 # no first-run analytics prompt and no modal warning boxes: either one covers the game in the screenshot
 # (warnings such as "Invalid read" still go to the log)
 printf '[Analytics]\nEnabled = False\nPermissionAsked = True\n[Interface]\nUsePanicHandlers = False\nConfirmStop = False\n' > "$USERDIR/Config/Dolphin.ini"
+if [[ -n "$PAD" ]]; then
+	printf '[Core]\nSIDevice0 = 6\n[Input]\nBackgroundInput = True\n' >> "$USERDIR/Config/Dolphin.ini"
+	mkdir -p "$USERDIR/Pipes"; rm -f "$USERDIR/Pipes/gcpad"; mkfifo "$USERDIR/Pipes/gcpad"
+	{
+		printf '[GCPad1]\nDevice = Pipe/0/gcpad\n'
+		for b in A B X Y Z; do printf 'Buttons/%s = `Button %s`\n' "$b" "$b"; done
+		printf 'Buttons/Start = `Button START`\n'
+		for d in Up:UP Down:DOWN Left:LEFT Right:RIGHT; do printf 'D-Pad/%s = `Button D_%s`\n' "${d%:*}" "${d#*:}"; done
+	} > "$USERDIR/Config/GCPadNew.ini"
+fi
 # frame dumping stays off
 printf '[Settings]\nBackend = OGL\nDumpFrames = False\nDumpTextures = False\n' > "$USERDIR/Config/GFX.ini"
-export ISO USERDIR OUT WAIT ROOT CLIP CLIPSECS
+export ISO USERDIR OUT WAIT ROOT CLIP CLIPSECS PAD
 xvfb-run -a -s "-screen 0 1280x960x24" bash -c '
+	# opened read-write so neither side blocks waiting for the other
+	[[ -z "$PAD" ]] || exec 3<>"$USERDIR/Pipes/gcpad"
 	flatpak run --filesystem="$ROOT" --filesystem="$USERDIR" org.DolphinEmu.dolphin-emu -u "$USERDIR" -e "$ISO" >"$USERDIR/stdout.log" 2>&1 &
 	P=$!
 	sleep "$WAIT"; import -window root "$OUT"
+	C=""
 	if [[ -n "$CLIP" ]]; then
 		ffmpeg -nostdin -loglevel error -y -f x11grab -framerate 30 -video_size 640x480 -i "$DISPLAY+0,0" \
-			-t "$CLIPSECS" -c:v libx264 -crf 23 -pix_fmt yuv420p "$CLIP" || echo "warning: clip not recorded" >&2
+			-t "$CLIPSECS" -c:v libx264 -crf 23 -pix_fmt yuv420p "$CLIP" & C=$!
 	fi
+	i=0
+	for step in ${PAD//,/ }; do
+		b="${step%:*}"; i=$((i+1))
+		if [[ "$b" != WAIT ]]; then echo "PRESS $b" >&3; sleep 0.4; echo "RELEASE $b" >&3; fi
+		sleep "${step#*:}"; import -window root "${OUT%.png}-$(printf %02d $i).png"
+	done
+	[[ -z "$C" ]] || wait $C || echo "warning: clip not recorded" >&2
 	kill $P 2>/dev/null; sleep 2; pkill -f "dolphin-emu -u $USERDIR" 2>/dev/null || true'
 echo "screenshot: $OUT   log: $USERDIR/stdout.log"

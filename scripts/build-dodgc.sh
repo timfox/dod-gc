@@ -88,6 +88,23 @@ if git -C "$DODGC_HLSDK" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 	fi
 fi
 
+# The private libogc2 is built once and then reused, so a patch added to scripts/patches/ later is not in it
+# until setup runs again (an old libiso9660 leaks a directory listing per file lookup, and New game runs out
+# of memory). DODGC_ALLOW_STALE_TOOLCHAIN=1 builds anyway.
+if (( ! ISO_ONLY )) && [[ "${DEVKITPRO:-}" == "$DODGC_NETWORK_TOOLCHAIN/devkitpro" ]]; then
+	for p in "$SCRIPT_DIR"/patches/libogc2-*.patch; do
+		if [[ "$p" -nt "$DODGC_NETWORK_TOOLCHAIN/versions.txt" ]]; then
+			if [[ "${DODGC_ALLOW_STALE_TOOLCHAIN:-0}" == 1 ]]; then
+				echo "warning: ${p##*/} is newer than the private libogc2 toolchain" >&2
+			else
+				echo "error: ${p##*/} is newer than the private libogc2 toolchain in $DODGC_NETWORK_TOOLCHAIN" >&2
+				echo "  run scripts/setup-network-toolchain.sh, or set DODGC_ALLOW_STALE_TOOLCHAIN=1 to build with it anyway." >&2
+				exit 1
+			fi
+		fi
+	done
+fi
+
 ENGINE_DOL="$DODGC_ENGINE/OUT/bin/dodgc.dol"
 ENGINE_HLSDK_DOD="$DODGC_ENGINE/OUT/hlsdk-gamecube/dod"
 
