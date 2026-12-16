@@ -239,6 +239,22 @@ done
 # Our own cinematic vehicle models (tools/vehicle/obj_to_mdl.py: content/gopex/models/film/<name>.mdl, a
 # cast's "vehicle <name> models/film/<name>.mdl"). Only a film disc carries them.
 rm -rf "$LEAN/models/film"
+# Effect sprites a film plan rebuilt under the retail names (DIR/sprites/*.spr: bursts, smoke, muzzle
+# flashes). The plan's copies go over the lean tree's own, so every build first puts back what the last film
+# disc replaced (from the retail content, or removes it where retail has none), and a disc built without
+# --film goes back to retail.
+FILM_SPRITES="$LEAN/sprites/.film-sprites"
+if [[ -f "$FILM_SPRITES" ]]; then
+	while IFS= read -r n; do
+		[[ -n "$n" && "$n" != */* ]] || continue
+		if [[ -f "$DODGC_CONTENT_DOD/sprites/$n" ]]; then
+			cp -f "$DODGC_CONTENT_DOD/sprites/$n" "$LEAN/sprites/$n"
+		else
+			rm -f "$LEAN/sprites/$n"
+		fi
+	done < "$FILM_SPRITES"
+	rm -f "$FILM_SPRITES"
+fi
 if [[ -f "$LEAN/listenserver.cfg" ]]; then
 	awk -v b="$FILM_BEGIN" -v e="$FILM_END" '$0==b{skip=1;next} $0==e{skip=0;next} !skip' \
 		"$LEAN/listenserver.cfg" > "$LEAN/listenserver.cfg.tmp"
@@ -270,6 +286,14 @@ if [[ -n "$FILM" ]]; then
 		mkdir -p "$LEAN/models/film"
 		cp -f "$FILM"/models/film/*.mdl "$LEAN/models/film/"
 		echo "==> film: $(ls "$FILM"/models/film/*.mdl | wc -l) prop model(s) from the plan"
+	fi
+	if compgen -G "$FILM/sprites/*.spr" > /dev/null; then
+		mkdir -p "$LEAN/sprites"
+		for f in "$FILM"/sprites/*.spr; do
+			cp -f "$f" "$LEAN/sprites/"
+			basename "$f" >> "$FILM_SPRITES"
+		done
+		echo "==> film: $(wc -l < "$FILM_SPRITES") effect sprite(s) from the plan over the retail ones"
 	fi
 	{ echo "$FILM_BEGIN"; cat "$film_cfg"; echo "$FILM_END"; } >> "$LEAN/listenserver.cfg"
 	echo "==> film: $(ls "$LEAN/cine"/*.cam | wc -l) camera path(s), $(ls "$LEAN/cine"/*.act 2>/dev/null | wc -l) cast(s), session $(basename "$film_cfg")"
