@@ -30,6 +30,9 @@ WriteToConsole = True
 WriteToFile = True
 WriteToWindow = False
 INI
+# no first-run analytics prompt and no modal warning boxes: either one covers the game in the screenshot
+# (warnings such as "Invalid read" still go to the log)
+printf '[Analytics]\nEnabled = False\nPermissionAsked = True\n[Interface]\nUsePanicHandlers = False\nConfirmStop = False\n' > "$USERDIR/Config/Dolphin.ini"
 # frame dumping stays off
 printf '[Settings]\nBackend = OGL\nDumpFrames = False\nDumpTextures = False\n' > "$USERDIR/Config/GFX.ini"
 export ISO USERDIR OUT WAIT ROOT
