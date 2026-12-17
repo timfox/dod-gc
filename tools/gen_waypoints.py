@@ -468,21 +468,31 @@ def build_graph(cells, edges, waypoints):
     return adj
 
 
-def straight_walkable(hull, a, b, step=16.0):
-    """Can a player walk from a to b by always heading for b (walking, hopping up, dropping)? This is how the
-    bots follow an edge, so an edge that fails it must not be in the graph."""
-    pos = a
+def straight_kind(hull, a, b, step=16.0):
+    """How a player gets from a to b by always heading for b: KIND_WALK, KIND_DROP (steps down more than a step) or
+    KIND_JUMP (has to hop up a ledge higher than a step), or None when it cannot. The bots follow an edge exactly
+    like this, so an edge that gives None must not be in the graph, and one that needs a jump must be a jump edge."""
+    pos, need = a, KIND_WALK
     for _ in range(int(math.hypot(b[0] - a[0], b[1] - a[1]) / step) + 12):
         dx, dy = b[0] - pos[0], b[1] - pos[1]
         d = math.hypot(dx, dy)
         if d <= 24.0:
-            return abs(pos[2] - b[2]) <= 40.0
+            return need if abs(pos[2] - b[2]) <= 40.0 else None
         k = min(step, d) / d
         r = try_move(hull, pos, dx * k, dy * k)
         if r is None:
-            return False
+            return None
         pos = r[0]
-    return False
+        if r[1] == KIND_JUMP:
+            need = KIND_JUMP
+        elif r[1] == KIND_DROP and need == KIND_WALK:
+            need = KIND_DROP
+    return None
+
+
+def straight_walkable(hull, a, b, step=16.0):
+    """Can a player walk from a to b by always heading for b (walking, hopping up, dropping)?"""
+    return straight_kind(hull, a, b, step) is not None
 
 
 def cell_path(edges, src, dst):
@@ -518,10 +528,14 @@ def build_walkable_graph(hull, cells, edges, order, radius, forced, rounds=10):
         for i, outs in enumerate(adj):
             keep = []
             for to, kind, cost in outs:
-                if kind == KIND_LADDER or straight_walkable(hull, cells[wps[i]], cells[wps[to]]):
-                    keep.append((to, kind, cost))
-                else:
+                need = KIND_LADDER if kind == KIND_LADDER else straight_kind(hull, cells[wps[i]], cells[wps[to]])
+                if need is None:
                     bad.append((wps[i], wps[to]))
+                    continue
+                if kind == KIND_WALK and need == KIND_JUMP:
+                    kind = KIND_JUMP  # a walk edge that has to hop up a ledge is a jump edge: bots only jump on those
+                    cost = edge_cost(kind, math.dist(cells[wps[i]], cells[wps[to]]))
+                keep.append((to, kind, cost))
             adj[i] = keep
         if not bad:
             return wps, adj, 0
@@ -540,6 +554,17 @@ def build_walkable_graph(hull, cells, edges, order, radius, forced, rounds=10):
 
 
 # --- .wpt ------------------------------------------------------------------------------------------------
+def fix_jump_edges(hull, nodes, adj):
+    """Make every walk edge that has to hop up a ledge a jump edge (bots only jump on those). Returns the count."""
+    changed = 0
+    for i, outs in enumerate(adj):
+        for n, (to, kind, _cost) in enumerate(outs):
+            if kind == KIND_WALK and straight_kind(hull, nodes[i], nodes[to]) == KIND_JUMP:
+                outs[n] = (to, KIND_JUMP, edge_cost(KIND_JUMP, math.dist(nodes[i], nodes[to])))
+                changed += 1
+    return changed
+
+
 def edge_cost(kind, dist):
     """The cost the game DLL's A* gives an edge of this kind and length (the file stores no costs)."""
     if kind == KIND_JUMP:
@@ -631,6 +656,8 @@ def main(argv=None):
     ap.add_argument("-o", "--output", required=True)
     ap.add_argument("--cell", type=int, default=32, help="grid spacing of the dense floor sample (units)")
     ap.add_argument("--toggle-walls", action="store_true", help="treat func_wall_toggle brushes as solid too")
+    ap.add_argument("--fix-jumps", metavar="WPT", help="instead of flooding, turn the walk edges of this .wpt that need a "
+                    "hop up a ledge into jump edges and write the result to -o")
     ap.add_argument("--radius", type=int, default=384, help="every walkable cell is within this path cost of a waypoint")
     args = ap.parse_args(argv)
 
@@ -642,6 +669,15 @@ def main(argv=None):
     if extras:
         print(f"solid brush entities: {len(extras)} block the walk", file=sys.stderr)
         hull = CompositeHull(hull, extras)
+
+    if args.fix_jumps:
+        with open(args.fix_jumps, "rb") as fh:
+            g = read_wpt(fh.read())
+        nodes, adj = [tuple(n) for n in g["nodes"]], g["adj"]
+        print(f"{fix_jump_edges(hull, nodes, adj)} walk edges that need a jump are now jump edges", file=sys.stderr)
+        with open(args.output, "wb") as fh:
+            fh.write(write_wpt(nodes, adj, g["bsp_size"], g["cell"], g["radius"]))
+        return 0
 
     seeds = []
     for ent in bsp.entities:

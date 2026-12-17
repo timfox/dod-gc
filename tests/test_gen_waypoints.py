@@ -199,6 +199,21 @@ class LadderLinkTest(unittest.TestCase):
         self.assertAlmostEqual(links[0][2], 200.0)
 
 
+class JumpEdgeTest(unittest.TestCase):
+    def test_a_walk_edge_up_a_ledge_becomes_a_jump_edge(self):
+        # floor origin z=36 for x<100; a ledge 30 higher (origin 66) from x>=100: more than a step, less than a jump
+        planes = [(0, 0, 1, 36.0), (0, 0, 1, 66.0), (1, 0, 0, 100.0)]
+        clipnodes = [(0, G.CONTENTS_EMPTY, G.CONTENTS_SOLID), (1, G.CONTENTS_EMPTY, G.CONTENTS_SOLID), (2, 1, 0)]
+        hull = G.Hull(planes, clipnodes, 2)
+        nodes = [(0.0, 0.0, 36.0), (160.0, 0.0, 66.0)]
+        adj = [[(1, G.KIND_WALK, 161)], [(0, G.KIND_WALK, 161)]]
+        self.assertEqual(G.straight_kind(hull, nodes[0], nodes[1]), G.KIND_JUMP)
+        self.assertEqual(G.fix_jump_edges(hull, nodes, adj), 1)
+        self.assertEqual(adj[0][0][1], G.KIND_JUMP)
+        self.assertEqual(adj[0][0][2], G.edge_cost(G.KIND_JUMP, math.dist(nodes[0], nodes[1])))
+        self.assertEqual(adj[1][0][1], G.KIND_WALK)    # coming down is a walk off the ledge
+
+
 if __name__ == "__main__":
     unittest.main()
 
