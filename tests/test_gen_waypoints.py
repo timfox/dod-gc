@@ -201,3 +201,24 @@ class LadderLinkTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_caen_axis_street_is_routed_between_the_pillars():
+    """The only way west out of the Axis spawn street passes between two pillars. One diagonal edge across them
+    stalls bots on the south pillar, so the shipped graph has waypoints down the middle; a regenerated file must too."""
+    import pathlib
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    nodes = graph["nodes"]
+    for a, edges in enumerate(graph["adj"]):
+        for b, _kind, _cost in edges:
+            (x0, y0, _), (x1, y1, _) = nodes[a], nodes[b]
+            if min(x0, x1) < 2584 and max(x0, x1) > 2648 and 3344 < min(y0, y1) and max(y0, y1) < 3456:
+                y_at_pillar = y0 + (y1 - y0) * (2584 - x0) / (x1 - x0)
+                assert 3392 <= y_at_pillar <= 3408, (a, b, nodes[a], nodes[b])
+    assert gen_waypoints.shortest_path(nodes, graph["adj"], 791, 170)
