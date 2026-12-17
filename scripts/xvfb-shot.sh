@@ -5,6 +5,7 @@
 # --pad presses controller buttons after the screenshot, to drive menus: a comma list of BUTTON:SEC
 # (A B X Y Z L R START D_UP D_DOWN D_LEFT D_RIGHT, or WAIT to press nothing; L and R click the triggers); after each press it waits SEC
 # seconds and saves OUT-01.png, OUT-02.png, ... With --clip the recording runs while the buttons are pressed.
+# BUTTON/HOLD:SEC holds the button HOLD seconds instead of 0.4, for runs where the emulator is well under full speed.
 # A step @REGEX#N:SEC presses nothing until REGEX has matched N lines of the Dolphin log (up to 5 min), then
 # waits SEC: use it for boots and map loads, whose length varies with the host. No spaces or commas in REGEX.
 #   scripts/xvfb-shot.sh [--wait SEC] [--out FILE.png] [--pad A:5,D_DOWN:2] [--clip FILE.mp4] [--clip-secs SEC] [--user DIR] [ISO]
@@ -78,7 +79,10 @@ xvfb-run -a -s "-screen 0 1280x960x24" bash -c '
 				sleep 1
 			done
 			(( t < 300 )) || echo "warning: $b not seen in 300 s" >>"$USERDIR/stdout.log"
-		elif [[ "$b" != WAIT ]]; then echo "PRESS $b" >&3; sleep 0.4; echo "RELEASE $b" >&3; fi
+		elif [[ "$b" != WAIT ]]; then
+				h=0.4; [[ "$b" != */* ]] || { h="${b#*/}"; b="${b%/*}"; }
+				echo "PRESS $b" >&3; sleep "$h"; echo "RELEASE $b" >&3
+			fi
 		sleep "${step#*:}"; import -window root "${OUT%.png}-$(printf %02d $i).png"
 	done
 	[[ -z "$C" ]] || wait $C || echo "warning: clip not recorded" >&2
