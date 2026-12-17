@@ -8,6 +8,7 @@
 void DodAirRaid_Init( void ) {}
 void DodAirRaid_Think( void ) {}
 int DodAirRaid_Active( void ) { return 0; }
+int DodAirRaid_MenuCommand( CBasePlayer *, const char * ) { return 0; }
 const DodWeaponDef *DodAirRaid_PrimaryFor( int team, int is_bot, const DodWeaponDef *class_gun )
 {
 	(void)team; (void)is_bot;

@@ -551,6 +551,14 @@ class SourceSyncTest(unittest.TestCase):
 		self.assertEqual(on_disk, set(INTEGRATOR.DOD_DLL_SOURCES),
 			"a new src/dod_* file must be added to DOD_DLL_SOURCES (and built)")
 
+	def test_airraid_stub_defines_everything_the_header_declares(self):
+		import re
+		src = Path(__file__).resolve().parents[1] / "src"
+		names = set(re.findall(r"\b(DodAirRaid_\w+)\s*\([^;{]*\);", (src / "dod_airraid.h").read_text()))
+		stub = set(re.findall(r"\b(DodAirRaid_\w+)\s*\([^;{]*\)\s*\{", (src / "dod_airraid_stub.cpp").read_text()))
+		self.assertTrue(names)
+		self.assertEqual(names - stub, set(), "add these to dod_airraid_stub.cpp, or normal discs do not link")
+
 	def test_stale_sources_are_removed_and_current_ones_copied(self):
 		with tempfile.TemporaryDirectory() as directory:
 			root = Path(directory)
