@@ -254,14 +254,17 @@ static byte *g_nav_file;
  * resets at map change), which keeps ~65 KB of dod_charlie's graph off the nearly full heap. Heap is the fallback. */
 extern "C" size_t GC_MapArenaFind( size_t bytes );
 extern "C" void *GC_MapLoadBufferTailAlloc( size_t after_offset, size_t need );
+/* second choice: the top of the renderer's idle surface-cache store (absent from older engines) */
+extern "C" void *R_GCDodNavStoreAlloc( size_t bytes ) __attribute__(( weak ));
+extern "C" void R_GCDodNavStoreReset( void ) __attribute__(( weak ));
 static BOOL g_nav_file_arena;
 static void *Dod_NavArenaAlloc( size_t bytes )
 {
 	size_t at = GC_MapArenaFind( bytes + 32 );
 	unsigned char *p;
-	if( at == (size_t)-1 )
-		return NULL;
-	p = (unsigned char *)GC_MapLoadBufferTailAlloc( at, bytes + 32 );
+	p = at == (size_t)-1 ? NULL : (unsigned char *)GC_MapLoadBufferTailAlloc( at, bytes + 32 );
+	if( !p && R_GCDodNavStoreAlloc )
+		p = (unsigned char *)R_GCDodNavStoreAlloc( bytes + 32 );
 	if( !p )
 		return NULL;
 	return (void *)( ( (unsigned long)p + 31 ) & ~31UL );
@@ -283,6 +286,8 @@ static void FreeNav( void )
 	g_nav_file = NULL;
 #if defined( __GAMECUBE__ )
 	g_nav_file_arena = FALSE;
+	if( R_GCDodNavStoreReset )
+		R_GCDodNavStoreReset();
 #endif
 	g_nav_map[0] = '\0';
 }
@@ -471,7 +476,7 @@ static void EnsureNav( void )
 #endif
 	if( !Dod_NavLoad( &g_nav, g_nav_file, len ) )
 	{
-		ALERT( at_console, "DoD nav: %s is not a valid waypoint file\n", path );
+		ALERT( at_console, "DoD nav: %s is not a valid waypoint file, or there is no memory for its graph (%d bytes read)\n", path, len );
 #if defined( __GAMECUBE__ )
 		if( !g_nav_file_arena )
 #endif
