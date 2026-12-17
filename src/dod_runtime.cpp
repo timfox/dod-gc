@@ -1010,6 +1010,8 @@ BOOL CHalfLifeDoD::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
 			return TRUE;	/* a test that joins the human at a set time: nothing joins it earlier */
 		}
 	}
+	if( DodAirRaid_MenuCommand( pPlayer, pcmd ))
+		return TRUE;	/* the Pearl Harbor pad menu owns the D-pad while it is open */
 	if( index >= 1 && index <= DOD_MAX_PLAYERS && g_dod_voice_menu[index]
 		&& ( FStrEq( pcmd, "dod_nextweapon" ) || FStrEq( pcmd, "dod_prevweapon" ) || FStrEq( pcmd, "dod_lastweapon" ) ) ) {
 		/* the voice menu owns the D-pad while it is open */
