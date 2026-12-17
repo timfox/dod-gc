@@ -1861,14 +1861,14 @@ void DodGC_PrecacheGibs( void )
 {
 	static const char *names[2] = { "models/allied_gibs.mdl", "models/axis_gibs.mdl" };
 	for( int i = 0; i < 2; i++ ) {
-		int len = 0;
-		byte *f = LOAD_FILE_FOR_ME( (char *)names[i], &len );
+		/* Size only: reading the model to see whether it is there needs 54 KB free at worldspawn. */
+		const int len = g_engfuncs.pfnGetFileSize( (char *)names[i] );
 		g_dod_gib_model[i] = NULL;
-		if( f ) {
-			FREE_FILE( f );
+		if( len > 0 ) {
 			PRECACHE_MODEL( (char *)names[i] );
 			g_dod_gib_model[i] = names[i];
 		}
+		ALERT( at_console, "DoD gibs: %s %s (%d bytes)\n", names[i], len > 0 ? "precached" : "not on the disc", len );
 	}
 }
 
