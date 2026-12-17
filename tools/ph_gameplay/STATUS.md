@@ -1,17 +1,90 @@
 # Pearl Harbor gameplay: dod_ph_hickam, dod_ph_battleshiprow, air raid, AA guns, Imperial Japan
 
-Claude. Round 1 2026-12-14, rounds 2, 3 and 4 2026-12-15. Branch `claude/ph-gameplay` (off `claude/imperial-japan` 283c424),
-worktree `/dev/shm/ph-gameplay-claude` (tmpfs). Local commits only: nothing pushed, nothing merged.
+Claude. Round 1 2026-12-14, rounds 2 to 4 2026-12-15, round 5 2026-12-16.
+
+Rounds 1 to 4 are merged, by Tim's word ("Merge to main and continue", 2026-12-16):
+- dod-gc `main`: merge commit **c781e15** (5 Pearl Harbor commits on top of the Imperial Japan merge #205), pushed.
+- xash3d-gc `master`: merge commit **ba9ee34f43** (one engine commit on top of #579), pushed.
+
+Round 5 is on local branches only:
+- dod-gc `claude/ph-round5` (worktree `/dev/shm/ph-r5`, off c781e15).
+- xash3d-gc `claude/ph-round5-engine` (worktree `/dev/shm/eng-merge`, off ba9ee34f43): one disc-builder fix.
 
 ## Discs (all `--japan` discs, no bots, no grunts)
 
 `/mnt/datasets/ph-gameplay-claude/`
-- **`dodgc-ph-hickam-airraid.iso`** (122 MB): boots into `dod_ph_hickam`, air raid on.
-- **`dodgc-ph-battleshiprow-airraid.iso`** (125 MB): boots into `dod_ph_battleshiprow`, air raid on.
-- **`dodgc-ph-battleshiprow-objective.iso`** (125 MB): `dod_ph_battleshiprow`, raid off, three control points played
-  the normal DoD way; the side menu offers Imperial Japan for the Axis side.
-- DOL for all three: `dodgc-ph-round4.dol` (sha1 d60be714...). Older discs and DOLs are kept as `*-round1.*`,
-  `*-round2.*` and `*-round3.*`.
+- **`dodgc-pearlharbor-round5.iso`** (131 MB): one disc with all three maps. It boots on Hickam Field with the pad
+  menu open (below). Built with `tools/ph_gameplay/pearlharbor.cfg`.
+- DOL: `dodgc-ph-round5.dol`.
+- The round-4 single-map discs are kept as `*-round4.iso`; older discs and DOLs as `*-round1.*` to `*-round3.*`.
+
+## Round 5 (2026-12-16)
+
+**Hickam hangar roof fire: seen.** `ph_probe_fires 1` now bombs four Hickam roofs at raid start, and the defender
+looks at the nearest fire until the first plane comes. Three roof fires logged at z 416; black smoke over the
+hangar roofs (screenshot 34).
+
+**Third map: `dod_ph_wheeler` (Wheeler Field).**
+- The cinematic's Wheeler runway is island scale (850 x 170 units), too small to play. So the map is built
+  procedurally like Hickam: `tools/ph_gameplay/build_wheeler_map.py`.
+- Contents: grass field, concrete flight line, 4 hangars, a tower, barracks, water tower, fuel dump, 2 revetments,
+  3 control points, 3 gun pits. 102 brushes, 40 entities, 1.5 MB.
+- 8 parked fighters on the flight line (`ph_parked_plane`, P-40B / P-36C cards cut from the project's captures by
+  `build_parked_plane_sprites.py`). Strafers go for them on half their runs, or on every run with no defender in
+  reach. A wrecked fighter switches to a burnt card, explodes and burns 40-60 s. Players cannot shoot their own.
+- The score screen adds "Fighters lost on the ground".
+- Numbers (Dolphin):
+  - fps: 67-98 in the raid probes; 34-36 right after a change of level from the menu.
+  - Run wh3 (no autogunner): 13 runs, 2 fighters destroyed by strafing.
+  - Raid sprites: 10-12 submitted a frame, none rejected.
+
+**Period sounds (stock DoD sounds only, cut by `setup_private.sh` to 8-bit 11 kHz, 16 KB or less):**
+
+| Sound | Source (stock DoD) | Used for |
+|---|---|---|
+| `ph/drone.wav` | `flyby.wav` 2.3 s + 1.4 s | engine drone every 1.3 s per plane (Zero 108, Val 96, Kate 86 pitch) |
+| `ph/dive.wav` | `fd_flyby2` 9.9 s + 1.4 s | dive whine once per run (Zero, Val; not the Kate) |
+| `ph/bombfall.wav` | `mortar_incoming` 0.85 s + 1.45 s | whistle at the landing point as a bomb drops |
+| `ph/splash.wav` | `explodewater` | bombs in the harbour |
+| `ph/burn.wav` | `burning1` | crackle from fires every 2.6-3.6 s |
+| `ph/flak.wav` | `aa3` | distant flak near planes during a wave |
+| `ph/hitmetal.wav` | `hit_metal1` | every 5th bullet on a deck |
+
+- AA guns and the Thompson keep their stock DoD sounds (30cal and Thompson).
+- In Dolphin, drone, dive, flak and metal-hit load and play. No `ph/` sound failed to load in any run.
+
+**Foley list for Tim (gaps; nothing synthesised):**
+1. A real dive-bomber dive whine. The stock flyby is pitched up as a stand-in.
+2. A falling-bomb whistle. The mortar's incoming-shell whistle is the stand-in.
+3. A steady aero-engine drone at altitude. The stand-in is a cut from a low flyby.
+4. Japanese aircraft engines: a Zero (Sakae radial), a Val and a Kate. All three use the same American-sounding
+   flyby now.
+5. A distant air-raid siren recorded outdoors. The current siren is the stock one.
+6. Ship sounds: a burning ship, secondary explosions, a ship's horn or klaxon.
+7. P-40/P-36 engine start-up and taxi, for Wheeler.
+
+**One disc, pad menu (`ph_menu`).** The D-pad already reaches the game as commands, so the menu lives in the game
+DLL and needs no engine change.
+- The menu offers six choices: Hickam Field, Battleship Row and Wheeler Field, each as an air raid or as "take
+  the points" (objective play).
+- Controls:
+  - D-pad up/down chooses.
+  - D-pad right plays: the menu sets `ph_airraid` and changes level.
+  - D-pad left closes the menu.
+  - In play, D-pad right twice opens it again.
+- Dolphin: the menu opens on Hickam, and the pick (probe `ph_probe_menu 3`) loads Wheeler in about 2 s of guest
+  time. The raid starts at once: 4 runs and 4 strafe hits in the first wave. Screenshots 37-39.
+- The disc stages all of our maps: `stage-lean-dod.sh` now copies `maps/` from the extra content, and the disc
+  builder makes a world texture pack for each (3 packs, 1 MiB).
+- After a change of level the player is asked for a side again. The side menu works with the pad.
+
+**Engine (local branch `claude/ph-round5-engine`, 910611fd3f).** Master's new prop-pack check stopped every
+Pearl Harbor disc: their maps have no props, so there is no pack. A map whose bake finds nothing to draw now passes;
+a failed bake still fails the build. Until this is merged, set `DODGC_ALLOW_MISSING_PROPPACK=1` to build these
+discs from master.
+
+**M2 view:** firing from the M2 showed the Thompson studio model under the card. A sprite view model now skips the
+landmark fallback. The change is in the merged engine but **not yet checked on screen**.
 
 ## Round 4 (2026-12-15)
 
@@ -137,24 +210,39 @@ more heap than the US models. ARAM: 7.9 MB free with the Japan pack.
   - `27-round4-no-sky-slab.png`, `28-round4-north-quay-spawn-upright.png`, `29-round4-underwater-veil.png`
   - `30-round4-m2-first-person.png`, `31-round4-battleship-deck-fire.png`, `32-round4-smoke-and-zero.png`
   - `33-round4-hickam-disc.png`: the final Hickam disc in its raid.
+- Round 5:
+  - `34-round5-hickam-hangar-roof-fire.png`: smoke over the Hickam hangar roofs.
+  - `35-round5-wheeler-flight-line.png`: the Wheeler flight line with its parked fighters.
+  - `36-round5-wheeler-wrecked-fighters-burning.png`: two strafed fighters burning.
+  - `37-round5-pad-menu-one-disc.png`: the pad menu on the one disc.
+  - `38-round5-menu-pick-wheeler-raid.png`: a Zero over Wheeler after the menu pick.
+  - `39-round5-wheeler-after-menu-pick.png`: Wheeler Field right after the change of level.
 
-## Engine changes (private copy only)
+## Engine changes
 
-`engine-ph-gameplay.diff` in this folder is the same as `tools/ph_gameplay/engine-raid-sprites.diff` on the branch.
-It applies to `/mnt/datasets/dodgc-japan/engine` (checked with `patch --dry-run`).
-1. `cl_frame.c` + `vid_gamecube.c`: the lean route draws `ph_strafer`, `film_imposter` and `ph_aa_gun` sprite edicts.
-2. `mem_gamecube.c`: a 32-byte-aligned texture region top (fixes the Val/Kate garble).
-3. `cl_game.c`, `titles.c`, `client.h`: centre prints use the credits font on GameCube.
-4. `r_sprite.c`: one probe line per aircraft card texture (pointer, format), logged once per texture.
-5. `mod_studio.c`: view models stay in their slot (round 3 heap fix).
-6. `r_part.c`: tracers draw on GX (round 3).
-7. `vid_gamecube.c`: no shot mark on a miss (sky slab); `GC_EyeInWater` (round 4).
-8. `r_gx_world.c`: underwater veil without water faces; 2D pics never depth test (round 4).
-9. `cl_game.c`, `cl_frame.c`: sprite view models drawn as a HUD card (round 4).
-10. `r_main.c`: 32 GX sprites a frame, not 8 (round 4).
-None of this is applied to the shared engine tree: it needs a reviewed engine commit.
+Merged into xash3d-gc master (ba9ee34f43, commit 6b82731677):
+- Raid sprite edicts on the lean route.
+- The M2 sprite view model.
+- 32 GX sprites a frame.
+- Tracers.
+- Underwater veil.
+- Sky slab.
+- Centre-print font.
+- A view model slot is never trimmed.
+
+Master already had three of the private fixes, so its versions were kept:
+- the 32-byte texture region;
+- the class pick;
+- the view model kept in its slice.
+
+Round 5 engine: `claude/ph-round5-engine` (prop-pack check, above). The old private diffs (`engine-ph-gameplay.diff`,
+`engine-raid-sprites.diff`) are history now.
 
 ## Rebuild after a reboot
+
+Round 5 builds from the merged trees: `/dev/shm/phm/build.sh` with `WT=/dev/shm/ph-r5`. The engine is
+`/dev/shm/eng-merge`, and its 3rdparty sources were copied from the private engine, with mainui at master's pin.
+The older private build below still works for the round-4 trees.
 
 `/dev/shm` is tmpfs. `tools/ph_gameplay/setup_private.sh` recreates `/dev/shm/phg`:
 - engine and hlsdk copies from `/mnt/datasets/dodgc-japan`, plus the engine patch;
@@ -182,15 +270,22 @@ Notes:
 - `ph_raid_cards`: 3.
 - `ph_raid_maxplanes`: 6.
 - `ph_raid_tracers`: 1.
-- Probe-only: `ph_raid_autogun`, `ph_raid_startwave`, `ph_probe_cpwalk`, `ph_probe_fires` (bombs the decks at raid start).
+- `ph_menu`: 1 opens the pad menu (the one-disc cfg); 2 means a menu disc with the menu closed; 0 means no menu.
+- `ph_raid_log`: 2 also logs every hit on a parked fighter.
+- Probe-only:
+  - `ph_raid_autogun`, `ph_raid_startwave`, `ph_probe_cpwalk`.
+  - `ph_probe_fires`: bombs decks or roofs at raid start; on Wheeler it wrecks two fighters.
+  - `ph_probe_menu N`: picks menu entry N six seconds after the menu shows.
 
 ## Open items
 
-1. Hangar roof fires on Hickam are not yet seen on screen (no roof hit in a 170 s probe).
+1. Round 5 is not merged: `claude/ph-round5` (dod-gc) and `claude/ph-round5-engine` (xash3d-gc) wait for Tim.
 2. Heap: the first drops at connect (482 -> 200 KB in 3 s) are not broken down yet.
 3. The seabed under Battleship Row is stripped: the underwater veil hides it, but a swimmer can still sink.
 4. Objective play has no opponents: no bots, because these maps have no waypoint graphs yet.
 5. fps on real hardware is unknown (Dolphin guest time only; ceres load ~190).
 6. The M2 first-person view is a flat card: it does not recoil or turn. A studio model needs a compiler on ceres.
 7. The "Controller disconnected" notice shows in Xvfb runs (no pad). Not seen with a real pad.
-8. When strafing kills the player, the kill feed reads "Player - Thompson - Player". Not fixed.
+8. A fire on a Wheeler barracks logs as "on a hangar" (the label only).
+9. Log lines stop a few seconds after a change of level in Dolphin (the log flush), so probes read screenshots after that.
+10. When strafing kills the player, the kill feed reads "Player - Thompson - Player". Not fixed.
