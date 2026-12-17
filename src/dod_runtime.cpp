@@ -1385,8 +1385,12 @@ void CHalfLifeDoD::ClientDisconnected( edict_t *pClient )
 class CDoDInitialSpawn : public CPointEntity {};
 LINK_ENTITY_TO_CLASS( info_initial_player_allies, CDoDInitialSpawn )
 LINK_ENTITY_TO_CLASS( info_initial_player_axis, CDoDInitialSpawn )
-/* dod_location marks a named area for the scoreboard text; the SDK has no class for it (119 placed across the maps), so the loader dropped each one. */
-class CDoDLocation : public CPointEntity {};
+/* dod_location marks a named area for the scoreboard text (119 placed across the maps). Nothing here draws that text, and caen's 21
+ * would hold 21 of the 460 edicts, so each one gives its slot back at spawn. */
+class CDoDLocation : public CPointEntity {
+public:
+	void Spawn( void ) { UTIL_Remove( this ); }
+};
 LINK_ENTITY_TO_CLASS( dod_location, CDoDLocation )
 /* env_rocketshooter is a map-placed rocket emitter (2 placed); it has no SDK class, so the loader dropped it. Inert until the rocket effect is ported. */
 class CDoDRocketShooter : public CPointEntity {};
