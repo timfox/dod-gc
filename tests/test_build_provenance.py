@@ -59,7 +59,12 @@ class BuildProvenanceTest(unittest.TestCase):
         self.assertNotIn("mobile_hacks\"", text.split("DODGC_HLSDK_BRANCH=")[1].splitlines()[0])
 
     def test_no_sources_fails_loudly(self):
-        result = self.env_sh({})
+        # From a copy of the scripts: env.sh picks up .deps/ next to itself, and a working checkout has one.
+        scripts = Path(self.tmp.name) / "bare" / "scripts"
+        scripts.mkdir(parents=True)
+        for name in ("env.sh", "sources.lock"):
+            (scripts / name).write_bytes((SCRIPTS / name).read_bytes())
+        result = run(["-c", f'source "{scripts}/env.sh"'], self.scratch)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no engine / SDK sources selected", result.stderr)
         self.assertIn("fetch-sources.sh", result.stderr)
