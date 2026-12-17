@@ -752,6 +752,11 @@ def integrate_dod_hud(client: Path) -> None:
 		"\tconst WEAPON *GetCurrentWeapon( void ) const { return m_pWeapon; }\n")
 	replace_once(hud, "\tm_Menu.Init();\n", "\tm_Menu.Init();\n\tm_Dod.Init();\n")
 	replace_once(hud, "\tm_Menu.VidInit();\n", "\tm_Menu.VidInit();\n\tm_Dod.VidInit();\n")
+	# The lean path returns before the element VidInits above. Without this the DoD HUD keeps the
+	# previous match's sprite handles, which Leave match has freed, and the next match has no HUD art.
+	replace_once(hud,
+		"\t\tm_iRes = 320;\n\t\tm_iMaxRes = 320;\n\t\treturn;\n",
+		"\t\tm_iRes = 320;\n\t\tm_iMaxRes = 320;\n\t\tm_Dod.VidInit();\n\t\treturn;\n")
 	replace_once(client / "hud_redraw.cpp",
 		"\t\t\tif( m_Menu.m_fMenuDisplayed )\n\t\t\t\tm_Menu.Draw( flTime );\n",
 		"\t\t\tif( m_Menu.m_fMenuDisplayed )\n\t\t\t\tm_Menu.Draw( flTime );\n"

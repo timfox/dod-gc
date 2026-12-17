@@ -439,7 +439,7 @@ class HudIntegrationTest(unittest.TestCase):
 		"class CHudMenu\n{\n};\n\nclass CHud\n{\npublic:\n\tCHudMenu\t\tm_Menu;\n};\n")
 	HUD_CPP = ('void CHud::Init( void )\n{\n#ifdef __GAMECUBE__\n'
 		'\tgEngfuncs.Con_Printf( "Xash3D GameCube: CHud::Init begin quality=%d\\n", quality );\n#endif\n'
-		'\tm_Menu.Init();\n}\nvoid CHud::VidInit( void )\n{\n\tm_Menu.VidInit();\n}\n')
+		'\tm_Menu.Init();\n}\nvoid CHud::VidInit( void )\n{\n\tif( lean )\n\t{\n\t\tm_iRes = 320;\n\t\tm_iMaxRes = 320;\n\t\treturn;\n\t}\n\tm_Menu.VidInit();\n}\n')
 	REDRAW = ('\t\t\tif( m_iGcLeanHudLog == 0 )\n'
 		'\t\t\t\tgEngfuncs.Con_Printf( "Xash3D GameCube: lean HUD scrInfo %dx%d\\n",\n'
 		'\t\t\t\t\tm_scrinfo.iWidth, m_scrinfo.iHeight );\n'
@@ -469,6 +469,8 @@ class HudIntegrationTest(unittest.TestCase):
 		self.assertIn("m_Dod.InitState();", files["hud.cpp"])
 		self.assertIn("m_Dod.Init();", files["hud.cpp"])
 		self.assertIn("m_Dod.VidInit();", files["hud.cpp"])
+		# the lean path returns early and must still drop the previous match's sprite handles
+		self.assertIn("m_iMaxRes = 320;\n\t\tm_Dod.VidInit();\n\t\treturn;", files["hud.cpp"])
 		self.assertIn("m_Dod.Draw( flTime );", files["hud_redraw.cpp"])
 		# the lean tier draws the retail HUD and skips the HL sprites
 		self.assertIn("if( m_Dod.DrawRetail( flTime ) )", files["hud_redraw.cpp"])
@@ -545,6 +547,7 @@ class SourceSyncTest(unittest.TestCase):
 	def test_list_covers_every_dod_source_in_src(self):
 		src = Path(__file__).resolve().parents[1] / "src"
 		on_disk = {p.name for p in src.glob("dod_*") if p.suffix in (".c", ".cpp", ".h")}
+		on_disk.discard("dod_airraid_stub.cpp")  # copied over dod_airraid.cpp when DODGC_AIRRAID=0
 		self.assertEqual(on_disk, set(INTEGRATOR.DOD_DLL_SOURCES),
 			"a new src/dod_* file must be added to DOD_DLL_SOURCES (and built)")
 
