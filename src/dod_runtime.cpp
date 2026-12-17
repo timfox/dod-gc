@@ -16,6 +16,7 @@
 #include "dod_bot.h"
 #include "dod_bots.h"
 #include "dod_mohaa_ents.h"
+#include "dod_airraid.h"
 #include "animation.h"
 #include "pm_defs.h"
 
@@ -559,6 +560,8 @@ static void DodGC_ApplyClass( CBasePlayer *pPlayer, DodClass player_class )
 	{
 		const DodTeam team = DodGC_TeamForPlayer( pPlayer );
 		const DodWeaponDef *weapon = Dod_ClassWeaponDef( team, player_class );
+		/* Pearl Harbor air raid (dod_airraid.cpp): every Allies human defends the tarmac with the Thompson. */
+		weapon = DodAirRaid_PrimaryFor( (int)team, DodBots_IsBot( pPlayer ) ? 1 : 0, weapon );
 		/* A bot has no view: its guns must not precache viewmodels. */
 		DodBots_SetGranting( DodBots_IsBot( pPlayer ) );
 		const DodWeaponDef *sidearm = Dod_ClassSidearmDef( team, player_class );
@@ -674,6 +677,7 @@ CHalfLifeDoD::CHalfLifeDoD()
 	DodGrunts_Init();
 	DodFilm_Init();	/* after the country and paratroopers: they pick the actors' bodies */
 	DodGC_MohaaLevelInit();	/* MOHAA maps: run maps/<map>.scr (nothing happens on DoD maps) */
+	DodAirRaid_Init();	/* before the map entities: info_ph_airraid fills the arena in */
 	Dod_ClearObjectives();
 	round_seconds = CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f;
 	if( round_seconds <= 0.0f )
@@ -2044,15 +2048,25 @@ extern "C" size_t GC_MemHeapFreeBytes( void );
 extern "C" void GC_HeapCensusReport( const char *stage );
 extern "C" void GC_MemReportPools( const char *stage );
 
-/* Free engine heap, sampled twice a second; the minimum is logged every 10 s (the margin on charlie is only ~32 KB). */
+/* Free engine heap, sampled ten times a second (a short spike is otherwise missed); the minimum is logged every 10 s (the margin on charlie is only ~32 KB). */
+static size_t lowest = (size_t)-1;
+/* the probes print this on screen too: the guest log can stop well before a capture ends */
+unsigned DodGC_HeapLowestKB( void ) { return lowest == (size_t)-1 ? 0u : (unsigned)( lowest / 1024 ); }
 static void DodGC_HeapMonitor( void )
 {
 	static float next_sample, next_log;
-	static size_t lowest = (size_t)-1;
 	if( gpGlobals->time < next_sample )
 		return;
-	next_sample = gpGlobals->time + 0.5f;
+	next_sample = gpGlobals->time + 0.1f;
 	const size_t now_free = GC_MemHeapFreeBytes();
+	{
+		/* a drop of 16 KB or more between two samples: log it, so the log shows what took the heap */
+		static size_t last_free;
+		if( last_free && now_free + 16384 <= last_free )
+			ALERT( at_console, "DoD heap drop: %u KB -> %u KB at game time %.1f\n", (unsigned)( last_free / 1024 ),
+				(unsigned)( now_free / 1024 ), gpGlobals->time );
+		last_free = now_free;
+	}
 	if( now_free < lowest )
 		lowest = now_free;
 	if( gpGlobals->time >= next_log ) {
@@ -2067,6 +2081,7 @@ static void DodGC_HeapMonitor( void )
 }
 #else
 static void DodGC_HeapMonitor( void ) {}
+unsigned DodGC_HeapLowestKB( void ) { return 0u; }
 #endif
 
 /* Every 10 s: how many edicts are in use and which classnames fill the table (the 460-edict wall on charlie plus 8 bots). */
@@ -2123,6 +2138,7 @@ void CHalfLifeDoD::Think( void )
 	DodFilm_Think();
 	DodGrunts_Think();
 	DodGC_MohaaThink();
+	DodAirRaid_Think();
 	DodGC_SpectatorThink();
 	DodGC_UpdateMovement();
 	DodGC_ManageWeaponBoxes();
