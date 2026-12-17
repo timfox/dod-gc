@@ -39,6 +39,9 @@ usage: scripts/build-lean-iso.sh [options]
                    DIR/models/player/<body>/<body>.mdl, when there, replaces that team body on this disc
   --japan [DIR]    offer Imperial Japan on the side menu (dod_japan 1): stage the Japan pack (DIR, default
                    assets/pearl_harbor/source_art/dod_jp_skins/dod or \$DODGC_JAPAN_PACK) under Japan names (models/*_jp.mdl, sound/*/jp/)
+  --listen-cfg FILE
+                   append FILE (a marked block) to listenserver.cfg, e.g. the Pearl Harbor air raid's
+                   tools/ph_gameplay/airraid.cfg; a disc built without it takes the block back out
   --skip-stage     reuse existing lean cache trees
   -h, --help
 
@@ -60,6 +63,7 @@ TAS=""
 FILM=""
 JAPAN=0
 JAPAN_PACK="${DODGC_JAPAN_PACK:-}"
+LISTEN_CFG=""
 MAP=""
 SMOKE=""
 LISTEN=""
@@ -136,6 +140,7 @@ while [[ $# -gt 0 ]]; do
 				shift
 			fi
 			;;
+		--listen-cfg) LISTEN_CFG="${2:?--listen-cfg needs FILE}"; shift ;;
 		--skip-stage) SKIP_STAGE=1 ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -327,6 +332,20 @@ if (( JAPAN )); then
 	echo "==> japan: side menu offers Imperial Japan (dod_japan 1)"
 else
 	python3 "$SCRIPT_DIR/stage_japan_pack.py" --lean "$LEAN" --remove >/dev/null
+fi
+
+# Extra listen-server settings (--listen-cfg): a marked block at the end, cleared on every build.
+LCFG_BEGIN="// dodgc listen-cfg begin"
+LCFG_END="// dodgc listen-cfg end"
+if [[ -f "$LEAN/listenserver.cfg" ]]; then
+	awk -v b="$LCFG_BEGIN" -v e="$LCFG_END" '$0==b{skip=1;next} $0==e{skip=0;next} !skip' \
+		"$LEAN/listenserver.cfg" > "$LEAN/listenserver.cfg.tmp"
+	mv -f "$LEAN/listenserver.cfg.tmp" "$LEAN/listenserver.cfg"
+fi
+if [[ -n "$LISTEN_CFG" ]]; then
+	[[ -f "$LISTEN_CFG" ]] || { echo "error: --listen-cfg $LISTEN_CFG missing" >&2; exit 2; }
+	{ echo "$LCFG_BEGIN"; cat "$LISTEN_CFG"; echo "$LCFG_END"; } >> "$LEAN/listenserver.cfg"
+	echo "==> listen cfg: $(grep -cv '^//' "$LISTEN_CFG") line(s) from $LISTEN_CFG"
 fi
 
 # What this disc was built from: the short form goes on the disc (the engine prints it in the boot

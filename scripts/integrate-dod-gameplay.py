@@ -673,6 +673,7 @@ DOD_DLL_SOURCES = (
 	"dod_achievements.c", "dod_achievements.h",
 	"dod_grunts.c", "dod_grunts.h", "dod_grunt.cpp",
 	"dod_mohaa.c", "dod_mohaa.h", "dod_mohaa_ents.cpp", "dod_mohaa_ents.h",
+	"dod_airraid.cpp", "dod_airraid.h",
 )
 # The MOHAA script VM (src/mohaa/, vendored from timfox/mohaa-gc), copied flat into dlls/.
 MOHAA_VM_SOURCES = ("morpheus.h", "ms_internal.h", "ms_value.c", "ms_compile.c", "ms_vm.c", "ms_builtins.c")
@@ -1031,7 +1032,7 @@ def main() -> int:
 	replace_once(
 		dlls / "CMakeLists.txt",
 		"\tmultiplay_gamerules.cpp\n",
-		"\tmultiplay_gamerules.cpp\n\tdod_game.c\n\tdod_weapons.c\n\tdod_runtime.cpp\n\tdod_grenade.cpp\n\tdod_weapon.cpp\n\tdod_bots.c\n\tdod_bot.cpp\n\tdod_film.c\n\tdod_film_actor.cpp\n\tdod_achievements.c\n\tdod_grunts.c\n\tdod_grunt.cpp\n\tdod_mohaa.c\n\tdod_mohaa_ents.cpp\n\tms_value.c\n\tms_compile.c\n\tms_vm.c\n\tms_builtins.c\n",
+		"\tmultiplay_gamerules.cpp\n\tdod_game.c\n\tdod_weapons.c\n\tdod_runtime.cpp\n\tdod_grenade.cpp\n\tdod_weapon.cpp\n\tdod_bots.c\n\tdod_bot.cpp\n\tdod_film.c\n\tdod_film_actor.cpp\n\tdod_achievements.c\n\tdod_grunts.c\n\tdod_grunt.cpp\n\tdod_mohaa.c\n\tdod_mohaa_ents.cpp\n\tms_value.c\n\tms_compile.c\n\tms_vm.c\n\tms_builtins.c\n\tdod_airraid.cpp\n",
 	)
 	replace_once(
 		dlls / "wscript",

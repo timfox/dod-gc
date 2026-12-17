@@ -1,0 +1,525 @@
+--- a/engine/client/cl_frame.c
++++ b/engine/client/cl_frame.c
+@@ -1848,6 +1848,86 @@
+ 	CL_AddEntityEffects( lp );
+ }
+ 
++/* Pearl Harbor air raid (dod-gc claude/ph-gameplay, src/dod_airraid.cpp): the lean listen path rebuilds the scene
++ * from edicts and only knows brush and studio entities, so the raid's aircraft cards (ph_strafer, sprite models)
++ * and any film_imposter cards are submitted here from the client sprite cache, like the film's lean sprites. */
++#include <ogc/system.h>
++void CL_GameCubeEmitRaidSprites( void )
++{
++	static cl_entity_t pool[16];
++	static int previous_count = -1, previous_seen = -1;
++	static qboolean raid_cards_loaded;
++	int count = 0, seen = 0, nosprite = 0, badsprite = 0, rejected = 0;
++
++	static int entry_logs;
++	if( entry_logs < 3 )
++	{
++		entry_logs++;
++		SYS_Report( "Xash3D GameCube: raid sprites entry sv=%d cls=%d ents=%d\n", SV_Active(), cls.state, svgame.numEntities );
++	}
++	if( !SV_Active())
++		return;
++	for( int e = svs.maxclients + 1; e < svgame.numEntities && count < (int)ARRAYSIZE( pool ); e++ )
++	{
++		edict_t *ed = SV_EdictNum( e );
++		cl_entity_t *ent;
++		model_t *sprite;
++		const char *cn;
++
++		if( !SV_IsValidEdict( ed ) || !ed->v.modelindex || FBitSet( ed->v.effects, EF_NODRAW ))
++			continue;
++		cn = SV_GetString( ed->v.classname );
++		if( Q_strcmp( cn, "ph_strafer" ) && Q_strcmp( cn, "film_imposter" ) && Q_strcmp( cn, "ph_aa_gun" ))
++			continue;
++		/* Load all three aircraft cards together when the first plane shows: a later kind (Val, Kate) loaded
++		 * mid-raid drew from a stale texture, and loading them at map start lost their alpha test in Dolphin. */
++		if( !raid_cards_loaded && !Q_strcmp( cn, "ph_strafer" ))
++		{
++			raid_cards_loaded = true;
++			for( int i = 1; i < MAX_MODELS && sv.model_precache[i][0]; i++ )
++			{
++				if( Q_stristr( sv.model_precache[i], "ph_aircraft_" ))
++				{
++					model_t *m = CL_LoadClientSprite( sv.model_precache[i] );
++					SYS_Report( "Xash3D GameCube: raid card preload %s %s\n", sv.model_precache[i], m ? "ok" : "FAILED" );
++				}
++			}
++		}
++		seen++;
++		sprite = CL_LoadClientSprite( SV_GetString( ed->v.model ));
++		if( !sprite || sprite->type != mod_sprite || !sprite->cache.data )
++		{
++			if( !sprite ) nosprite++; else badsprite++;
++			continue;
++		}
++		ent = &pool[count];
++		memset( ent, 0, sizeof( *ent ));
++		ent->index = e;
++		ent->model = sprite;
++		VectorCopy( ed->v.origin, ent->origin );
++		VectorCopy( ed->v.angles, ent->angles );
++		VectorCopy( ent->origin, ent->curstate.origin );
++		VectorCopy( ent->angles, ent->curstate.angles );
++		ent->curstate.frame = ed->v.frame;
++		ent->curstate.scale = ed->v.scale;
++		ent->curstate.rendermode = ed->v.rendermode;
++		ent->curstate.renderamt = (int)ed->v.renderamt;
++		ent->curstate.modelindex = ed->v.modelindex;
++		ent->curstate.entityType = ENTITY_NORMAL;
++		ent->prevstate = ent->curstate;
++		if( ref.dllFuncs.R_AddEntity( ent, ET_NORMAL ))
++			count++;
++		else
++			rejected++;
++	}
++	if( count != previous_count || seen != previous_seen )
++	{
++		SYS_Report( "Xash3D GameCube: lean raid sprites submitted=%d seen=%d nosprite=%d bad=%d rejected=%d\n", count, seen, nosprite, badsprite, rejected );
++		previous_count = count;
++		previous_seen = seen;
++	}
++}
++
+ void CL_GameCubeLeanEmitBrushEntities( void )
+ {
+ 	static int log_n;
+@@ -2978,6 +3058,14 @@
+ 			{
+ 				clgame.viewent.model = NULL;
+ 				clgame.viewent.curstate.modelindex = 0;
++			}
++			/* A sprite view model (the Pearl Harbor AA gun's M2 card) is
++			 * drawn by the HUD pass (cl_game.c CL_GCDrawSpriteViewModel):
++			 * drop the studio gun, or the Thompson stayed in view under it. */
++			if( held && held->type == mod_sprite && clgame.viewent.model )
++			{
++				clgame.viewent.model = NULL;
++				clgame.viewent.curstate.modelindex = 0;
+ 			}
+ 			if( held && held->type == mod_studio && held->cache.data
+ 				&& clgame.viewent.model != held )
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -883,6 +883,8 @@
+ #if XASH_GAMECUBE
+ void CL_GCHudTextShow( const char *name );
+ void CL_GCHudTextDraw( void );
++void CL_GCHudTextEnsureFont( void );
++cl_font_t *CL_GCCenterPrintFont( void );
+ void CL_GCHudTextClear( void );
+ #endif
+ void NetAPI_CancelAllRequests( void );
+--- a/engine/client/dll_int/cl_game.c
++++ b/engine/client/dll_int/cl_game.c
+@@ -369,9 +369,28 @@
+ print centerscreen message
+ =============
+ */
++#if XASH_GAMECUBE
++/* The lean GameCube route has no console font loaded, so svc_centerprint
++ * (the game's centre prints) never drew. Fall back to the HudText credits
++ * font, which that route keeps for env_message titles. */
++cl_font_t *CL_GCCenterPrintFont( void )
++{
++	cl_font_t *font = Con_GetCurFont();
++
++	if( font && font->valid )
++		return font;
++	CL_GCHudTextEnsureFont();
++	return cls.creditsFont.valid ? &cls.creditsFont : font;
++}
++#endif
++
+ void CL_CenterPrint( const char *text, float y )
+ {
++#if XASH_GAMECUBE
++	cl_font_t *font = CL_GCCenterPrintFont();
++#else
+ 	cl_font_t *font = Con_GetCurFont();
++#endif
+ 
+ 	if( COM_StringEmptyOrNULL( text ) || !font || !font->valid )
+ 		return;
+@@ -562,7 +581,11 @@
+ */
+ void CL_DrawCenterPrint( void )
+ {
++#if XASH_GAMECUBE
++	cl_font_t *font = CL_GCCenterPrintFont();
++#else
+ 	cl_font_t *font = Con_GetCurFont();
++#endif
+ 	byte	line[MAX_LINELENGTH];
+ 	int	charHeight;
+ 
+@@ -581,6 +604,18 @@
+ 	char *pText = clgame.centerPrint.message;
+ 
+ 	CL_DrawCharacterLen( font, 0, NULL, &charHeight );
++#if XASH_GAMECUBE
++	if( !font || !font->valid )
++		return;
++	{
++		/* a dark backing so the text reads over sky and water */
++		float bx = (float)CL_AdjustXPos( -1, clgame.centerPrint.totalWidth, clgame.centerPrint.totalWidth ) - 6.0f;
++		float by = (float)y - 3.0f, bw = (float)clgame.centerPrint.totalWidth + 12.0f;
++		float bh = (float)( clgame.centerPrint.lines * charHeight ) + 6.0f;
++
++		ref.dllFuncs.FillRGBA( kRenderTransTexture, bx, by, bw, bh, 0, 0, 0, 140 );
++	}
++#endif
+ 	CL_SetFontRendermode( font );
+ 	CL_SetFontColor( font, colorDefault );
+ 	for( int i = 0; i < clgame.centerPrint.lines; i++ )
+@@ -1062,6 +1097,43 @@
+ #define GC_HUD_CALL( fmt, ... ) ((void)0)
+ #endif
+ 
++#if XASH_GAMECUBE
++/* A sprite as the view model (the Pearl Harbor AA gun's sprites/ph_m2_fp.spr,
++ * src/dod_airraid.cpp): DoD has no first-person M2 and no studio compiler is
++ * at hand, so the gunner's view is a card cut from the M2 capture, drawn at
++ * the bottom of the screen under the HUD. The studio view-model pass skips
++ * non-studio models, so nothing else draws it. */
++static void CL_GCDrawSpriteViewModel( void )
++{
++	model_t *vm;
++	model_t *saved;
++	int w = 0, h = 0;
++	float dw, dh;
++	byte color[4];
++
++	if( cl.intermission || cl.local.health <= 0 || cl.local.viewmodel <= 0 )
++		return;
++	vm = CL_ModelHandle( cl.local.viewmodel );
++	if( !vm || vm->type != mod_sprite )
++		return;
++	R_GetSpriteParms( &w, &h, NULL, 0, vm );
++	if( w <= 0 || h <= 0 )
++		return;
++	/* bottom on the screen edge, top (the muzzle) at the crosshair */
++	dh = clgame.scrInfo.iHeight * 0.5f;
++	dw = dh * (float)w / (float)h;
++	saved = clgame.ds.pSprite;
++	memcpy( color, clgame.ds.spriteColor, sizeof( color ));
++	clgame.ds.pSprite = vm;
++	clgame.ds.spriteColor[0] = clgame.ds.spriteColor[1] = clgame.ds.spriteColor[2] = clgame.ds.spriteColor[3] = 255;
++	ref.dllFuncs.GL_SetRenderMode( kRenderTransAlpha );
++	SPR_DrawGeneric( 0, ( clgame.scrInfo.iWidth - dw ) * 0.5f, clgame.scrInfo.iHeight - dh, dw, dh, NULL );
++	ref.dllFuncs.GL_SetRenderMode( kRenderNormal );
++	clgame.ds.pSprite = saved;
++	memcpy( clgame.ds.spriteColor, color, sizeof( color ));
++}
++#endif
++
+ void CL_DrawHUD( int state )
+ {
+ 	/* cinematic shot: frame stamp always, HUD only when cine_hud is set */
+@@ -1129,6 +1201,9 @@
+ 		if( !cl.intermission )
+ 			CL_DrawScreenFade ();
+ 		CL_HUD_TRACE( "fade done" );
++#if XASH_GAMECUBE
++		CL_GCDrawSpriteViewModel();
++#endif
+ 		CL_DrawCrosshair ();
+ 		CL_HUD_TRACE( "crosshair done" );
+ 		CL_DrawCenterPrint ();
+--- a/engine/client/titles.c
++++ b/engine/client/titles.c
+@@ -536,7 +536,7 @@
+ 		|| tex == ref.dllFuncs.GL_FindTexture( "#gc_aram_hudfont" ));
+ }
+ 
+-static void CL_GCHudTextEnsureFont( void )
++void CL_GCHudTextEnsureFont( void )
+ {
+ 	cl_font_t *font = &cls.creditsFont;
+ 	static double next_retry;
+--- a/engine/common/mod_studio.c
++++ b/engine/common/mod_studio.c
+@@ -38,6 +38,7 @@
+ 
+ /* Heap copies of mesh-only viewmodels keep this much room after the mesh
+  * for the texture/skin headers their T.mdl merge appends later. */
++byte *Mod_GCVMSlotGrow( void *buf, size_t new_size );
+ #define GC_VM_HEAP_SKIN_PAD ( 4 * 1024 )
+ #define GC_VM_HEAP_PADS 8
+ 
+@@ -2318,6 +2319,17 @@
+ 				{
+ 					mod->cache.data = NULL; /* taken below, as spill-resident */
+ 				}
++#if XASH_DODGC_NETWORK
++				/* A DoD view model read into a view model slot stays there. The heap copy left the slot as scratch
++				 * and cost the heap the whole mesh: four late precaches at an Imperial Japan join (v_spade_jp,
++				 * v_stick_jp, v_amerk, v_spade) took 165 KiB and left 4 KiB free on dod_ph_battleshiprow. The slot
++				 * keeps room for the skin merge (Mod_GCVMSlotGrow), and an evicted model loads back into a slot
++				 * when it is drawn, as it already did when the heap copy failed. */
++				else if( pad && mesh <= buffersize && Mod_GCVMSlotGrow( buffer, mesh + pad ))
++				{
++					mod->cache.data = NULL; /* taken below, as slot-resident */
++				}
++#endif
+ 				else
+ 				{
+ 					mod->cache.data = calloc( 1, mesh + pad );
+@@ -2380,7 +2392,9 @@
+ 					mod->name, Q_memprint( mesh ));
+ gc_mesh_only_done: ;
+ 			/* Release unused BSS tail after mesh truncate (embedded skin upload). */
+-			if( mod->cache.data && Mod_GCIsStudioBssCache( mod->cache.data ))
++			/* Not for a view model slot: it is a fixed 128 KiB block, and trimming the bump to its mesh would hand
++			 * the rest of the slot (and every allocation after it) to the next model. */
++			if( mod->cache.data && Mod_GCIsStudioBssCache( mod->cache.data ) && !Mod_GCVMSlotGrow( mod->cache.data, 0 ))
+ 			{
+ 				studiohdr_t *kept_hdr = (studiohdr_t *)mod->cache.data;
+ 				if( kept_hdr->length > 0 && (size_t)kept_hdr->length < buffersize )
+--- a/engine/platform/gamecube/mem_gamecube.c
++++ b/engine/platform/gamecube/mem_gamecube.c
+@@ -1376,6 +1376,10 @@
+  * return the size a map load may use. */
+ size_t GC_TexRegionNoteArena( byte *base, size_t capacity )
+ {
++	/* The region grows down from base + capacity in 32-byte steps, so its top must be 32-byte aligned: GX reads
++	 * texels (CMPR sprite frames, skins) at 32-byte addresses. An arena ending 8 bytes past a boundary put every
++	 * block 8 bytes off and the Pearl Harbor Val and Kate cards drew as stripes of the neighbouring bytes. */
++	capacity -= (size_t)(((uintptr_t)base + capacity ) & 31u );
+ 	gc_texreg_base = base;
+ 	gc_texreg_cap = capacity;
+ 	if( gc_texreg_bytes > capacity )
+--- a/engine/platform/gamecube/vid_gamecube.c
++++ b/engine/platform/gamecube/vid_gamecube.c
+@@ -13827,6 +13827,20 @@
+ 	return true;
+ }
+ 
++/* Underwater veil for maps without packed water faces (ref/gx/r_gx_world.c
++ * R_GXDrawUnderwaterFog). The lean listen client has no world physent and no
++ * water level, so ask the server's world hull; on a remote client this is
++ * simply false. */
++qboolean GC_EyeInWater( const float *org )
++{
++	int cont;
++
++	if( !org || !SV_Active() || !sv.worldmodel )
++		return false;
++	cont = SV_TruePointContents( org );
++	return cont == CONTENTS_WATER || cont == CONTENTS_SLIME || cont == CONTENTS_LAVA;
++}
++
+ int GC_WorldDLStickyShotMarkCount( void )
+ {
+ 	return gc_wd_sticky_count;
+@@ -13926,11 +13940,11 @@
+ 				}
+ 			}
+ 		}
++		/* No surface in reach: leave no mark. The old fallback put a flat
++		 * quad 96 units out along the view, which on Battleship Row hung
++		 * in the sky as a dark slab in front of the AA gunner. */
+ 		if( !hit )
+-		{
+-			VectorMA( org, 96.0f, dir, pos );
+-			tr.fraction = 1.0f;
+-		}
++			return;
+ 	}
+ 	tex = CL_GCEnsureLeanShotDecal();
+ 	if( tex <= 0 )
+@@ -18099,6 +18113,11 @@
+ 		if( ( Sys_CheckParm( "-gcnewgame" ) || Sys_CheckParm( "-gcworldrender" ))
+ 			&& GC_UseGxWorldDraw() )
+ 			CL_GameCubeLeanEmitBrushEntities();
++		{
++			/* Pearl Harbor air raid aircraft cards (cl_frame.c): sprite edicts no list above carries */
++			extern void CL_GameCubeEmitRaidSprites( void );
++			CL_GameCubeEmitRaidSprites();
++		}
+ 		GC_ProfMark( "render: lean entity emit" );
+ 		ref.dllFuncs.GL_RenderFrame( &rvp );
+ 		GC_ProfMark( "render: GL_RenderFrame after world" );
+--- a/ref/gx/r_part.c
++++ b/ref/gx/r_part.c
+@@ -212,8 +212,12 @@
+ 	vec3_t start, end, delta;
+ 
+ 	// update tracer color if this is changed
+-	if( FBitSet( tracerred->flags | tracergreen->flags | tracerblue->flags | traceralpha->flags, FCVAR_CHANGED ))
++	/* GameCube: also on the first call. The cvars can arrive without FCVAR_CHANGED, which left the default tracer
++	 * colour {0,0,0}: every TE_TRACER drew as a black streak (the dark quads in the Pearl Harbor raid). */
++	static qboolean tracer_colors_set;
++	if( !tracer_colors_set || FBitSet( tracerred->flags | tracergreen->flags | tracerblue->flags | traceralpha->flags, FCVAR_CHANGED ))
+ 	{
++		tracer_colors_set = true;
+ 		color24 *customColors = &gTracerColors[4];
+ 		customColors->r = (byte)( tracerred->value * traceralpha->value * 255 );
+ 		customColors->g = (byte)( tracergreen->value * traceralpha->value * 255 );
+@@ -232,6 +236,14 @@
+ 	if( !TriSpriteTexture( gEngfuncs.GetDefaultSprite( REF_DOT_SPRITE ), 0 ))
+ 	{
+ #if XASH_GAMECUBE
++		/* The lean discs carry no sprites/dot.spr, so every tracer was dropped here. The particle texture is the
++		 * same round dot the particles already draw with on Flipper. */
++		if( tr.particleTexture )
++			GL_Bind( XASH_TEXTURE0, tr.particleTexture );
++		else
++#endif
++		{
++#if XASH_GAMECUBE
+ 		static qboolean dot_logged;
+ 
+ 		if( !dot_logged )
+@@ -241,6 +253,7 @@
+ 		}
+ #endif
+ 		return;
++		}
+ 	}
+ 
+ 	// pglEnable( GL_BLEND );
+@@ -317,10 +330,31 @@
+ 			else if( vis == 1 )
+ 				tracer_size *= 0.75f;
+ 
++#if XASH_GAMECUBE
++			/* Flipper: the width axis comes from world space, across the streak and the line of sight. The
++			 * screen-space build above needs the soft renderer's world-to-screen matrix, which the GX path never
++			 * fills, so every tracer came out zero wide and nothing drew. At 320x240 a one-unit streak is also
++			 * under a pixel past a hundred units: keep it about a pixel and a half wide (2 * d / 240 per pixel). */
++			{
++				vec3_t rel;
++				float depth;
++
++				VectorSubtract( start, RI.cullorigin, rel );
++				depth = DotProduct( rel, RI.cull_vforward );
++				if( depth * 0.0125f > tracer_size )
++					tracer_size = depth * 0.0125f;
++				CrossProduct( delta, rel, normal );
++				if( VectorNormalizeLength( normal ) == 0.0f )
++					VectorCopy( RI.cull_vup, normal );
++				VectorScale( normal, tracer_size, normal );
++				(void)tmp2;
++			}
++#else
+ 			// build point along noraml line (normal is -y, x)
+ 			VectorScale( RI.cull_vup, tmp[0] * tracer_size, normal );
+ 			VectorScale( RI.cull_vright, -tmp[1] * tracer_size, tmp2 );
+ 			VectorSubtract( normal, tmp2, normal );
++#endif
+ 
+ 			// compute four vertexes
+ 			VectorSubtract( start, normal, verts[0] );
+@@ -389,6 +423,8 @@
+ 	}
+ 	#if XASH_GAMECUBE
+ 		TriEnd();
++		/* close the effects pipe as the particle pass does, so the next draw gets its own state */
++		R_GXEffectsTriEnd();
+ 	#endif
+ 	}
+ 
+--- a/ref/gx/r_sprite.c
++++ b/ref/gx/r_sprite.c
+@@ -29,6 +29,7 @@
+ ================
+ */
+ #if XASH_GAMECUBE
++#include <ogc/system.h>
+ /* Set while a sprite must darken the frame instead of blending over it
+  * (read by R_GXEffectsTriBegin, r_gx_world.c). */
+ qboolean r_gx_effects_darken;
+@@ -314,6 +315,29 @@
+ 	else
+ #endif
+ 	_TriColor4f( color[0], color[1], color[2], tr.blend );
++#if XASH_GAMECUBE
++	/* Pearl Harbor air raid probe: one line per aircraft card texture as first drawn. */
++	if( model->name[0] && Q_stristr( model->name, "ph_aircraft_" ))
++	{
++		static unsigned logged[48];
++		static int nlogged;
++		int li;
++
++		for( li = 0; li < nlogged && logged[li] != (unsigned)frame->gl_texturenum; li++ )
++			;
++		if( li == nlogged && nlogged < 48 )
++		{
++			image_t *img = R_GetTexture( frame->gl_texturenum );
++
++			logged[nlogged++] = (unsigned)frame->gl_texturenum;
++			SYS_Report( "Xash3D GameCube: raid card tex %s fr=%.0f tex=%d img=%s %dx%d px=%p native=%d cmpr=%d packed=%p aram=%u\n",
++				model->name, e->curstate.frame, frame->gl_texturenum, img ? img->name : "?",
++				img ? img->width : 0, img ? img->height : 0, img ? (void *)img->pixels[0] : NULL,
++				img ? img->gc_gx_native : -1, img ? img->gc_gx_cmpr : -1, img ? img->gc_packed : NULL,
++				img ? img->gc_packed_aram : 0 );
++		}
++	}
++#endif
+ 	GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
+ 	R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
+ 
+--- a/ref/gx/r_gx_world.c
++++ b/ref/gx/r_gx_world.c
+@@ -9351,8 +9351,23 @@
+ 	float half, eye_dot;
+ 	u32 veil;
+ 
++	/* A GoldSrc map has no packed water faces (its water is baked into the
++	 * world DL). Ask the listen server's world hull whether the eye is in water
++	 * instead (the lean client never fills in its water level and its own
++	 * trace has no world physent): eyes under water get a murky harbour veil. Without it, on Battleship Row a player who
++	 * fell off the quay sank to the seabed and saw the sky through the
++	 * stripped harbour bottom, which looked like the world turned over. */
+ 	if( water_n <= 0 )
+-		return;
++	{
++		extern qboolean GC_EyeInWater( const float *org );
++
++		if( !GC_EyeInWater( tr.modelorg ))
++			return;
++		fog_rgb[0] = 38; fog_rgb[1] = 62; fog_rgb[2] = 66;
++		fog_start = 1.0f;
++		fog_end = 96.0f;
++		goto veil_draw;
++	}
+ 	for( wi = 0; wi < water_n; wi++ )
+ 	{
+ 		if( !GC_WaterFacePlane( wi, &upl, NULL ))
+@@ -9372,6 +9387,7 @@
+ 	GC_GetWaterFaceFogRange( under_wi, &fog_start, &fog_end, NULL, NULL );
+ 	if( fog_end < 8.0f )
+ 		fog_end = 8.0f;
++veil_draw:
+ 	AngleVectors( RI.rvp.viewangles, forward, right, up );
+ 	center[0] = tr.modelorg[0] + forward[0] * ( fog_end * 0.55f );
+ 	center[1] = tr.modelorg[1] + forward[1] * ( fog_end * 0.55f );
+@@ -11952,6 +11968,10 @@
+ 	color = R_GXGetTriColorRGBA();
+ 	color = ( color & 0xFFFFFF00u ) | (u32)(( alpha * 255 ) / 7 );
+ 
++	/* 2D pics never depth test: a 3D draw between two HUD pics of one
++	 * frame (the HUD 2D state is set up once a frame) left Z on, and the
++	 * Pearl Harbor M2 view card lost to the deck wherever the deck was. */
++	GX_SetZMode( GX_FALSE, GX_ALWAYS, GX_FALSE );
+ 	/* G184: SPR_DrawHoles / TransAlpha — punch RGB5A3 alpha==0 texels. */
+ 	holes = ( vid.rendermode == kRenderTransColor
+ 		|| vid.rendermode == kRenderTransAlpha );
+--- a/ref/gx/r_main.c
++++ b/ref/gx/r_main.c
+@@ -1128,7 +1128,10 @@
+ 		 * soft RGB565 path keeps the skip to save span cost. Cap sprites. */
+ 		if( !GC_IsLowMemoryMode() || GC_UseGxWorldDraw() )
+ 		{
+-			const int max_gx_sprites = GC_UseGxWorldDraw() ? 8 : 256;
++			/* Was 8 on the world display lists: the Pearl Harbor raid's six AA gun
++			 * cards and the aircraft took every slot, so no explosion, smoke or
++			 * fire sprite drew. A sprite is one GX quad; 32 is still cheap. */
++			const int max_gx_sprites = GC_UseGxWorldDraw() ? 32 : 256;
+ 			int gx_sprites = 0;
+ 
+ 			// then draw translucent entities
