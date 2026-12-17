@@ -126,6 +126,24 @@ if (( ! ISO_ONLY )); then
 			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=360 ;; # 296 leaves no room for the world display-list chunk cache (sky only)
 		esac
 	fi
+	# The Pearl Harbor air raid is ~30 KB of MEM1, so it is compiled out when no dod_ph_* map is going on the disc.
+	# --dol-only keeps it (build-lean-iso.sh packs any map around that DOL). DODGC_AIRRAID=0 or 1 overrides.
+	if [[ -z "${DODGC_AIRRAID:-}" ]]; then
+		DODGC_AIRRAID=0
+		if (( DOL_ONLY )); then
+			DODGC_AIRRAID=1
+		elif [[ -n "$SMOKE_MAP" ]]; then
+			[[ "$SMOKE_MAP" == dod_ph_* ]] && DODGC_AIRRAID=1
+		else
+			for bsp in "$DODGC_CONTENT_DOD"/maps/dod_ph_*.bsp; do
+				[[ -f "$bsp" ]] || continue
+				stem="$(basename "$bsp" .bsp)"
+				[[ " ${DODGC_SKIP_MAPS-dod_wiztest} " == *" $stem "* ]] || DODGC_AIRRAID=1
+			done
+		fi
+	fi
+	export DODGC_AIRRAID
+	echo "==> [dod-gc] Pearl Harbor air raid code: $( [[ "$DODGC_AIRRAID" == 0 ]] && echo "off (no dod_ph_* map)" || echo on )"
 	export XASH_GC_PM_MAX_PHYSENTS="${XASH_GC_PM_MAX_PHYSENTS:-256}"
 	export XASH_GC_PM_MAX_MOVEENTS="${XASH_GC_PM_MAX_MOVEENTS:-32}"
 	# CapFaces tip: default BBA off (~200 KiB MEM1 → tip≈390 KiB on caen).

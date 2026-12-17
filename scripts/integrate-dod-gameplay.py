@@ -702,6 +702,10 @@ def sync_dod_sources(src: Path, dlls: Path) -> list[str]:
 			removed.append(stale.name)
 	for name in DOD_DLL_SOURCES:
 		shutil.copy2(src / name, dlls / name)
+	# DODGC_AIRRAID=0 compiles the Pearl Harbor air raid out. copyfile gives the file a new mtime either
+	# way, so switching between the two in the same SDK tree always recompiles it.
+	airraid = "dod_airraid_stub.cpp" if os.environ.get("DODGC_AIRRAID") == "0" else "dod_airraid.cpp"
+	shutil.copyfile(src / airraid, dlls / "dod_airraid.cpp")
 	for name in MOHAA_VM_SOURCES:
 		shutil.copy2(src / "mohaa" / name, dlls / name)
 	return removed
