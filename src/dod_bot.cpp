@@ -1428,6 +1428,20 @@ static BOOL PlanPath( CBasePlayer *pBot, DodBotState *state )
 	Dod_NavSetTime( &g_nav, gpGlobals->time );
 	Dod_NavSetAvoidTeam( &g_nav, TeamOf( pBot ) );
 	ns = Dod_NavNearest( &g_nav, origin.x, origin.y, origin.z, starts, 6 );
+	{
+		/* a start node on a ledge above the bot cannot be walked to (caen 50 -> 53: the bot stands 32 below node 50, whose
+		 * edges all lead away from it, and waits for a climb that no edge offers); keep the ones at or below its feet's step height */
+		int keep = 0;
+		for( i = 0; i < ns; i++ )
+		{
+			float sx, sy, sz;
+			Dod_NavNodePos( &g_nav, starts[i], &sx, &sy, &sz );
+			if( sz - origin.z <= 24.0f )
+				starts[keep++] = starts[i];
+		}
+		if( keep > 0 )
+			ns = keep;
+	}
 	ng = 0;
 	if( state->has_goal && state->nav_id == state->goal_id )
 	{
