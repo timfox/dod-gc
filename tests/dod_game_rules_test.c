@@ -1196,6 +1196,63 @@ static void test_british_kit(void)
 	(void)view; (void)player_model;
 }
 
+static void test_imperial_japan(void)
+{
+	const char *view, *player_model;
+	int i;
+	Dod_GameInit();
+	Dod_StartRound(0.0f);
+	assert(Dod_PlayerConnect(3) && Dod_PlayerConnect(4) && Dod_PlayerConnect(5));
+	assert(Dod_AssignPlayerTeam(3, DOD_TEAM_AXIS) && Dod_AssignPlayerTeam(4, DOD_TEAM_AXIS) && Dod_AssignPlayerTeam(5, DOD_TEAM_ALLIES));
+	/* off unless the build turns it on */
+	Dod_SetJapanEnabled(0);
+	assert(!Dod_JapanEnabled() && !Dod_SetPlayerJapan(3, 1) && !Dod_PlayerIsJapan(3));
+	Dod_SetJapanEnabled(1);
+	assert(Dod_JapanEnabled());
+	/* only an Axis player can be Japanese */
+	assert(Dod_SetPlayerJapan(3, 1) && Dod_PlayerIsJapan(3));
+	assert(!Dod_SetPlayerJapan(5, 1) && !Dod_PlayerIsJapan(5));
+	assert(!Dod_PlayerIsJapan(4) && !Dod_PlayerIsJapan(0) && !Dod_PlayerIsJapan(DOD_MAX_PLAYERS + 1));
+	/* a Japanese player is still on the Axis side for the rules */
+	assert(Dod_GetPlayer(3)->team == DOD_TEAM_AXIS);
+	/* the pack's files map to Japan copies; anything else is unchanged */
+	assert(!strcmp(Dod_JapanAsset("models/v_98k.mdl"), "models/v_98k_jp.mdl"));
+	assert(!strcmp(Dod_JapanAsset("weapons/kar_shoot.wav"), "weapons/jp/kar_shoot.wav"));
+	assert(!strcmp(Dod_JapanAsset("player/gerattack.wav"), "player/jp/gerattack.wav"));
+	assert(!strcmp(Dod_JapanAsset("models/v_panzerschreck.mdl"), "models/v_panzerschreck.mdl"));
+	assert(!strcmp(Dod_JapanAsset("models/v_garand.mdl"), "models/v_garand.mdl"));
+	assert(Dod_JapanAsset(NULL) == NULL);
+	assert(Dod_JapanAssetCount() > 90 && Dod_JapanAssetSource(Dod_JapanAssetCount()) == NULL && Dod_JapanAssetSource(-1) == NULL);
+	for (i = 0; i < Dod_JapanAssetCount(); i++) {
+		const char *src = Dod_JapanAssetSource(i), *jp = Dod_JapanAsset(src);
+		assert(src && jp && strcmp(src, jp) && (strstr(jp, "jp/") || strstr(jp, "_jp.mdl")));
+	}
+	/* Japanese and German Axis players draw different kits */
+	assert(Dod_SelectPlayerClass(3, DOD_CLASS_RIFLEMAN) && Dod_SelectPlayerClass(4, DOD_CLASS_RIFLEMAN));
+	assert(Dod_GetWeaponModels(3, DOD_MODEL_AUTOMATIC, &view, &player_model));
+	assert(!strcmp(view, "models/v_98k_jp.mdl") && !strcmp(player_model, "models/p_k98_jp.mdl"));
+	assert(Dod_GetWeaponModels(4, DOD_MODEL_AUTOMATIC, &view, &player_model));
+	assert(!strcmp(view, "models/v_98k.mdl") && !strcmp(player_model, "models/p_k98.mdl"));
+	assert(Dod_GetWeaponModels(3, DOD_MODEL_MELEE, &view, &player_model));
+	assert(!strcmp(view, "models/v_spade_jp.mdl") && !strcmp(player_model, "models/p_spade_jp.mdl"));
+	assert(Dod_GetWeaponModels(3, DOD_MODEL_GRENADE, &view, &player_model));
+	assert(!strcmp(view, "models/v_stick_jp.mdl") && !strcmp(player_model, "models/p_stick_jp.mdl"));
+	assert(!strcmp(Dod_PlayerAsset(3, "weapons/mp40_shoot.wav"), "weapons/jp/mp40_shoot.wav"));
+	assert(!strcmp(Dod_PlayerAsset(4, "weapons/mp40_shoot.wav"), "weapons/mp40_shoot.wav"));
+	/* the body uses the Axis infantry layout */
+	assert(Dod_PlayerBodyValue(DOD_JAPAN_BODY, DOD_CLASS_SNIPER, 3) == Dod_PlayerBodyValue("axis-inf", DOD_CLASS_SNIPER, 3));
+	/* names */
+	assert(!strcmp(Dod_JapanClassWeapon(DOD_CLASS_RIFLEMAN), "Arisaka Type 38") && !strcmp(Dod_JapanClassName(DOD_CLASS_NONE), "None"));
+	assert(!strcmp(Dod_JapanWeaponLabel("Spade"), "Katana") && !strcmp(Dod_JapanWeaponLabel("Grenade"), "Grenade"));
+	assert(Dod_JapanWeaponLabel(NULL) == NULL);
+	/* joining the Allies clears it; a reconnect starts clean */
+	assert(Dod_AssignPlayerTeam(3, DOD_TEAM_ALLIES) && !Dod_PlayerIsJapan(3));
+	assert(Dod_AssignPlayerTeam(3, DOD_TEAM_AXIS) && Dod_SetPlayerJapan(3, 1));
+	Dod_PlayerDisconnect(3);
+	assert(!Dod_PlayerIsJapan(3));
+	Dod_SetJapanEnabled(0);
+}
+
 int main(void)
 {
 	test_objects();
@@ -1228,5 +1285,6 @@ int main(void)
 	test_view_animations();
 	test_british_kit();
 	test_para_kit();
+	test_imperial_japan();
 	return 0;
 }

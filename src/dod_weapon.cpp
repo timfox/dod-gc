@@ -140,6 +140,12 @@ private:
 	DodViewSoundEvent m_viewSounds[DOD_VIEW_SOUND_MAX];
 };
 
+/* The model or sound a weapon's holder uses: an Imperial Japan player gets the pack's Japan copy (Dod_PlayerAsset). */
+static const char *DodW_Asset( CBasePlayer *pPlayer, const char *path )
+{
+	return pPlayer ? Dod_PlayerAsset( pPlayer->entindex(), path ) : path;
+}
+
 void CDodWeapon::QueueViewSounds( const DodWeaponDef *def, DodAnimRole role )
 {
 	m_nViewSounds = Dod_ViewSounds( def->view_model, role, m_viewSounds );
@@ -152,7 +158,7 @@ void CDodWeapon::PlayViewSounds( void )
 	while( m_iViewSound < m_nViewSounds
 		&& gpGlobals->time >= m_flViewSoundBase + m_viewSounds[m_iViewSound].ms * 0.001f )
 	{
-		const char *sound = m_viewSounds[m_iViewSound++].sound;
+		const char *sound = DodW_Asset( m_pPlayer, m_viewSounds[m_iViewSound++].sound );
 		PRECACHE_SOUND( (char *)sound );	/* loaded when first played, like the fire sounds */
 		EMIT_SOUND_DYN( ENT( m_pPlayer->pev ), CHAN_ITEM, sound, 1.0f, ATTN_NORM, 0, PITCH_NORM );
 	}
@@ -255,7 +261,17 @@ BOOL CDodWeapon::Deploy( void )
 		pev->body = Dod_ViewSleeveBody( me ? me->team : DOD_TEAM_ALLIES );
 	}
 	QueueViewSounds( def, DOD_ANIM_DRAW );
-	return DefaultDeploy( def->view_model, def->player_model, DODW_ANIM_DRAW, AnimExt( def ) );
+	{
+		/* Imperial Japan wears the pack's guns. Spawn() precached the retail models; these are loaded here the same
+		 * late way (a second precache of the same name is free). */
+		const char *view = DodW_Asset( m_pPlayer, def->view_model );
+		const char *player = DodW_Asset( m_pPlayer, def->player_model );
+		if( view != def->view_model )
+			PRECACHE_MODEL( (char *)view );
+		if( player != def->player_model )
+			PRECACHE_MODEL( (char *)player );
+		return DefaultDeploy( view, player, DODW_ANIM_DRAW, AnimExt( def ) );
+	}
 }
 
 void CDodWeapon::Unscope( void )
@@ -351,7 +367,7 @@ void CDodWeapon::Fire( const DodWeaponDef *def )
 	m_pPlayer->FireBulletsPlayer( 1, vecSrc, vecAim, Vector( spread, spread, spread ), def->range,
 		BULLET_PLAYER_MP5, 2, (int)def->damage, m_pPlayer->pev, m_pPlayer->random_seed );
 
-	EMIT_SOUND_DYN( ENT( m_pPlayer->pev ), CHAN_WEAPON, def->fire_sound, 1.0f, ATTN_NORM, 0,
+	EMIT_SOUND_DYN( ENT( m_pPlayer->pev ), CHAN_WEAPON, DodW_Asset( m_pPlayer, def->fire_sound ), 1.0f, ATTN_NORM, 0,
 		94 + RANDOM_LONG( 0, 15 ) );
 	m_pPlayer->pev->punchangle.x -= def->recoil;
 	QueueViewSounds( def, DOD_ANIM_FIRE );	/* the bolt cycling of a bolt-action shot */
@@ -420,7 +436,7 @@ void CDodWeapon::Reload( void )
 		 * a model with none. */
 		QueueViewSounds( def, DOD_ANIM_RELOAD );
 		if( m_nViewSounds == 0 )
-			EMIT_SOUND_DYN( ENT( m_pPlayer->pev ), CHAN_ITEM, def->reload_sound, 1.0f, ATTN_NORM, 0, PITCH_NORM );
+			EMIT_SOUND_DYN( ENT( m_pPlayer->pev ), CHAN_ITEM, DodW_Asset( m_pPlayer, def->reload_sound ), 1.0f, ATTN_NORM, 0, PITCH_NORM );
 	}
 }
 
@@ -430,7 +446,8 @@ void CDodWeapon::WeaponIdle( void )
 	m_pPlayer->GetAutoaimVector( AUTOAIM_5DEGREES );
 	if( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
 		return;
-	SendWeaponAnim( m_iClip > 0 ? DODW_ANIM_IDLE : DODW_ANIM_IDLE_EMPTY );
+	/* The Japan pack's guns have no empty idle (its MP40 slot holds a third shot there, its StG44 none): the plain idle. */
+	SendWeaponAnim( m_iClip > 0 || ( m_pPlayer && Dod_PlayerIsJapan( m_pPlayer->entindex() ) ) ? DODW_ANIM_IDLE : DODW_ANIM_IDLE_EMPTY );
 	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 10.0f;
 }
 
