@@ -647,7 +647,8 @@ fi
 # Extra content overlay (DODGC_EXTRA_CONTENT): our own maps' sprites, skies and sounds, e.g. the Pearl Harbor
 # air raid's aircraft cards (tools/ph_gameplay/stage_content.sh). Copied last so nothing above prunes it.
 if [[ -n "${DODGC_EXTRA_CONTENT:-}" && -d "$DODGC_EXTRA_CONTENT" ]]; then
-	for sub in sprites media gfx sound models; do
+	# maps/: our own maps, so one disc carries all of them (the Pearl Harbor pad menu changes level between them)
+	for sub in sprites media gfx sound models maps; do
 		[[ -d "$DODGC_EXTRA_CONTENT/$sub" ]] && cp -rf "$DODGC_EXTRA_CONTENT/$sub" "$LEAN/"
 	done
 	echo "staged extra content: $DODGC_EXTRA_CONTENT"
