@@ -206,7 +206,7 @@ typedef struct DodBotState {
 	int have_prev_angles;
 	float prev_health, hurt_at;	/* health at the last frame and when it last dropped (low health only counts for a while after a hit) */
 	int was_alive;			/* for the death log */
-	int stage_role;			/* test scenario: 1 watcher (holds still, perceives), 2 idle and blind */
+	int stage_role;			/* test scenario: 1 watcher (holds still, perceives), 2 idle and blind, 3 walks its route but sees no one */
 	float stage_yaw;
 	int stage_sightings, stage_fire_frames;
 	int fire_frames, hit_frames;	/* this burst: frames the trigger was held, and how many were on target */
@@ -2514,6 +2514,22 @@ static void StageStep( void )
 					if( p && p->IsAlive() && DodBots_IsBot( p ) )
 						bot9 = k;
 				}
+				static int plan12_len;
+				static int plan12_path[DOD_NAV_MAX_PATH];
+				if( bot9 > 0 && stage == 12 && plan12_len < 2 )
+				{
+					/* plan first; another bot's search may be in flight (r57: Begin refused, the route stayed 2 nodes), so retry each frame */
+					int guard12, len12 = 0;
+					if( Dod_NavSearchBegin( &g_nav, 50, 53, bot9, gpGlobals->time ) )
+					{
+						for( guard12 = 0; guard12 < 200 && ( len12 = Dod_NavSearchStep( &g_nav, 4000, gpGlobals->time, plan12_path, DOD_NAV_MAX_PATH ) ) == 0; guard12++ )
+							;
+						if( len12 > 1 )
+							plan12_len = len12;
+					}
+					if( plan12_len < 2 )
+						bot9 = -1;	/* look again next frame */
+				}
 				if( bot9 > 0 )
 				{
 					CBasePlayer *pb9 = PlayerAt( bot9 );
@@ -2536,23 +2552,19 @@ static void StageStep( void )
 						}
 						if( stage == 12 )
 						{
-							/* plan the route from the graph (r55: node 50 > 53 is no longer a direct link) */
-							int tmp12[DOD_NAV_MAX_PATH], len12 = 0, guard12;
-							if( Dod_NavSearchBegin( &g_nav, from9, to9, pb9->entindex(), gpGlobals->time ) )
-								for( guard12 = 0; guard12 < 200 && ( len12 = Dod_NavSearchStep( &g_nav, 4000, gpGlobals->time, tmp12, DOD_NAV_MAX_PATH ) ) == 0; guard12++ )
-									;
-							ALERT( at_console, "DoD STAGE door: planned route %d > %d has %d nodes:", from9, to9, len12 );
-							for( int q12 = 0; q12 < len12; q12++ )
-								ALERT( at_console, " %d", tmp12[q12] );
-							ALERT( at_console, "\n" );
-							if( len12 > 1 )
+							/* route planned from the graph above (r55: node 50 > 53 is no longer a direct link) */
+							ALERT( at_console, "DoD STAGE door: planned route %d > %d has %d nodes:", from9, to9, plan12_len );
+							for( int q12 = 0; q12 < plan12_len; q12++ )
 							{
-								for( int q12 = 0; q12 < len12; q12++ )
-									s9->path[q12] = (short)tmp12[q12];
-								s9->path_len = len12;
+								ALERT( at_console, " %d", plan12_path[q12] );
+								s9->path[q12] = (short)plan12_path[q12];
 							}
+							ALERT( at_console, "\n" );
+							s9->path_len = plan12_len;
 						}
 						s9->path_idx = 0;
+						if( stage == 12 )
+							s9->stage_role = 3;
 					}
 					/* the other bots stand still, blind and deaf so the staged bot is not pulled into a fight (r50: it was, and dropped its route) */
 					for( int k = 1; k <= gpGlobals->maxClients; k++ )
@@ -3310,6 +3322,8 @@ static void RunBot( int index, CBasePlayer *pBot )
 
 	seg.mark();
 	enemy = Perceive( pBot, state, &enemy_distance );
+	if( state->stage_role == 3 )
+		enemy = NULL;	/* test scenario 12: the staged bot walks its route and sees no one */
 	BotThink( pBot, state, enemy );
 	UpdateArrival( pBot, state );
 	seg.mark();
