@@ -381,3 +381,25 @@ def test_caen_stair_node_50_has_no_direct_jump_to_the_spawn_ledge():
     graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
     assert 53 not in [to for to, _k, _c in graph["adj"][50]]
     assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 50, 53) == [50, 413, 1425, 53]
+
+
+def test_caen_stair_node_is_on_a_step_reachable_from_the_street():
+    """Waypoint 50 on dod_caen stood on the second step of the spawn-building stair, 32 units above the street at that
+    spot, so bots coming up from the street stopped against the riser. It now sits on the first 16-unit step."""
+    import pathlib
+    import sys
+
+    import pytest
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    if not (root / "content/dod/maps/dod_caen.bsp").exists():
+        pytest.skip("no dod_caen.bsp")
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    nodes = graph["nodes"]
+    street = [nodes[n][2] for n in (12, 19, 49)]
+    assert all(z == -76 for z in street)
+    assert nodes[50][2] - max(street) == 16
+    assert gen_waypoints.shortest_path(nodes, graph["adj"], 50, 53) == [50, 413, 1425, 53]

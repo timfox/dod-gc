@@ -1626,11 +1626,11 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			*target = Vector( lx, ly, lz );
 			return TRUE;
 		}
-		/* the foot of a jump link is a take-off point: the bot has to stand on it (20 units, 12 in height, nodes sit on the floor and a standing bot's origin is 36 above it), not within 40 of it on the lower
+		/* the foot of a jump link is a take-off point: the bot has to stand on it (20 units, 12 in height; node heights are standing-origin heights), not within 40 of it on the lower
 		 * floor, or it jumps from 22 units below and 37 away and the lip is 60 high instead of 38 (charlie's roof lip); after 4 s of trying it counts as reached */
 		const BOOL jump_next = !last && Dod_NavEdgeKind( &g_nav, state->path[state->path_idx], state->path[state->path_idx + 1] ) == DOD_NAV_JUMP;
 		const BOOL strict = jump_next && now - state->path_progress_time < 4.0f;
-		if( dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z + ( strict ? 36.0f : 0.0f ) ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
+		if( dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
 		{
 			if( !last && !strict && dist > 12.0f && now - state->path_progress_time < 3.0f )
 			{
@@ -2539,7 +2539,7 @@ static void StageStep( void )
 					const int to9 = ( stage == 10 ) ? 1426 : ( stage >= 11 ) ? 53 : 111;
 					Dod_NavNodePos( &g_nav, from9, &ax, &ay, &az );
 					Dod_NavNodePos( &g_nav, to9, &bx, &by, &bz );
-					StagePlace( pb9, Vector( ax, ay, az + 36.0f ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
+					StagePlace( pb9, Vector( ax, ay, az ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
 					if( s9 )
 					{
 						s9->path[0] = from9;
