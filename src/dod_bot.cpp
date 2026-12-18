@@ -1696,6 +1696,18 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			TraceResult line, hull;
 			UTIL_TraceLine( origin + Vector( 0, 0, 18 ), Vector( nx, ny, nz + 18.0f ), ignore_monsters, pBot->edict(), &line );
 			UTIL_TraceHull( origin + Vector( 0, 0, 18 ), Vector( nx, ny, nz + 18.0f ), ignore_monsters, human_hull, pBot->edict(), &hull );
+			{
+				/* heading of the bot's own velocity against the direction to the node: a bot that runs at full speed away from the node
+				 * (or sideways) has a steering problem, not a blocked way */
+				Vector v = pBot->pev->velocity;
+				float vyaw = ( v.x != 0.0f || v.y != 0.0f ) ? UTIL_VecToYaw( v ) : 0.0f;
+				float nyaw = UTIL_VecToYaw( Vector( nx - origin.x, ny - origin.y, 0.0f ) );
+				float dy = vyaw - nyaw;
+				while( dy > 180.0f ) dy -= 360.0f;
+				while( dy < -180.0f ) dy += 360.0f;
+				ALERT( at_console, "DoD bot %s: stall heading: velocity yaw %.0f, node yaw %.0f (off by %.0f), view yaw %.0f\n",
+					STRING( pBot->pev->netname ), vyaw, nyaw, dy, pBot->pev->v_angle.y );
+			}
 			ALERT( at_console, "DoD bot %s: stuck on the way to waypoint %d (node %d/%d, edge %d), replanning: bot %.0f,%.0f,%.0f node %.0f,%.0f,%.0f dist %.0f line %.2f hull %.2f vel %.0f movetype %d\n",
 				STRING( pBot->pev->netname ), state->path[state->path_idx], state->path_idx, state->path_len,
 				state->path_idx > 0 ? Dod_NavEdgeKind( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx] ) : -1,
