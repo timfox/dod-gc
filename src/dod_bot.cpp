@@ -2564,7 +2564,10 @@ static void StageStep( void )
 						}
 						s9->path_idx = 0;
 						if( stage == 12 )
+						{
 							s9->stage_role = 3;
+							s9->path_goal = s9->nav_id;	/* the staged route belongs to the bot's current destination: else the route walker sees a new goal and plans again at once (r57) */
+						}
 					}
 					/* the other bots stand still, blind and deaf so the staged bot is not pulled into a fight (r50: it was, and dropped its route) */
 					for( int k = 1; k <= gpGlobals->maxClients; k++ )
