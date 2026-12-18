@@ -1513,8 +1513,8 @@ static BOOL PlanPath( CBasePlayer *pBot, DodBotState *state )
 				state->stall_jumped = 0;
 				state->cell_n = 0;
 				state->steer_off = 0.0f;
-				ALERT( at_console, "DoD bot %s: path to %d, %d waypoints (%d -> %d)\n", STRING( pBot->pev->netname ),
-					state->nav_id, len, tmp[0], tmp[len - 1] );
+				ALERT( at_console, "DoD bot %s: path to %d, %d waypoints (%d -> %d) from %d,%d,%d, speed %d\n", STRING( pBot->pev->netname ),
+					state->nav_id, len, tmp[0], tmp[len - 1], (int)origin.x, (int)origin.y, (int)origin.z, (int)pBot->pev->velocity.Length2D() );
 				return TRUE;
 			}
 		}
