@@ -2533,6 +2533,14 @@ static void StageStep( void )
 						}
 						s9->path_idx = 0;
 					}
+					/* the other bots stand still, blind and deaf so the staged bot is not pulled into a fight (r50: it was, and dropped its route) */
+					for( int k = 1; k <= gpGlobals->maxClients; k++ )
+					{
+						CBasePlayer *po = PlayerAt( k );
+						DodBotState *so = BotState( k );
+						if( k != bot9 && po && DodBots_IsBot( po ) && so )
+							so->stage_role = 2;
+					}
 					placed9 = 1;
 					ALERT( at_console, "DoD STAGE door: bot %s placed at node %d (%.0f,%.0f,%.0f), route to %d (%.0f,%.0f,%.0f)\n",
 						STRING( pb9->pev->netname ), from9, ax, ay, az, to9, bx, by, bz );
@@ -2543,7 +2551,14 @@ static void StageStep( void )
 				CBasePlayer *pb9 = PlayerAt( bot9 );
 				next9 = now + 1.0f;
 				if( pb9 )
+				{
+					DodBotState *r9 = BotState( bot9 );
 					ALERT( at_console, "DoD STAGE door: bot at %.0f,%.0f,%.0f\n", pb9->pev->origin.x, pb9->pev->origin.y, pb9->pev->origin.z );
+					if( r9 )
+						ALERT( at_console, "DoD STAGE route: path_idx %d of %d, next node %d, nav_has %d arrived %d, goal kind %d, ground %d\n",
+							r9->path_idx, r9->path_len, ( r9->path_len > r9->path_idx ) ? (int)r9->path[r9->path_idx] : -1,
+							r9->nav_has, r9->nav_arrived, r9->goal_kind, ( pb9->pev->flags & FL_ONGROUND ) ? 1 : 0 );
+				}
 			}
 		}
 		return;
