@@ -1632,6 +1632,23 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 		const BOOL strict = jump_next && now - state->path_progress_time < 4.0f;
 		if( dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
 		{
+			if( !last && !strict && dist > 12.0f && now - state->path_progress_time < 3.0f )
+			{
+				/* a node inside a narrow gap (caen 1426 between two pillars): counting it as reached 40 units off its centre line
+				 * sends the bot at the next node across the pillar. If the hull cannot walk from here to the next node, keep going to this one. */
+				float mx, my, mz;
+				TraceResult mt;
+				Dod_NavNodePos( &g_nav, state->path[state->path_idx + 1], &mx, &my, &mz );
+				if( fabsf( mz - origin.z ) < 40.0f )
+				{
+					UTIL_TraceHull( origin, Vector( mx, my, origin.z ), ignore_monsters, human_hull, pBot->edict(), &mt );
+					if( mt.flFraction < 1.0f )
+					{
+						*target = Vector( nx, ny, nz );
+						return TRUE;
+					}
+				}
+			}
 			if( last )
 			{
 				state->path_len = 0;	/* the route is done: walk the last stretch to the goal itself */
