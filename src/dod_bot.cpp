@@ -1653,6 +1653,8 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 		{
 			/* nz is above the bot by more than a floor: the bot dropped off the route (or never was on it) and stands below the node. Walking
 			 * at it only pushes into the wall under the ledge until the stall timer runs out and wrongly penalises the edge: plan again from here */
+			ALERT( at_console, "DoD bot %s: below its route (node %d is %.0f above), planning again: bot %.0f,%.0f,%.0f node %.0f,%.0f,%.0f\n",
+				STRING( pBot->pev->netname ), state->path[state->path_idx], nz - origin.z, origin.x, origin.y, origin.z, nx, ny, nz );
 			state->path_len = 0;
 			state->path_replan = now;
 			return FALSE;
