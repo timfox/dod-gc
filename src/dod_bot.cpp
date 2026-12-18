@@ -1678,6 +1678,9 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			}
 			if( last )
 			{
+				ALERT( at_console, "DoD bot %s: route done at node %d, bot %.0f,%.0f,%.0f node %.0f,%.0f,%.0f dist %.0f on ground %d\n",
+					STRING( pBot->pev->netname ), (int)state->path[state->path_idx], origin.x, origin.y, origin.z, nx, ny, nz, dist,
+					( pBot->pev->flags & FL_ONGROUND ) ? 1 : 0 );
 				state->path_len = 0;	/* the route is done: walk the last stretch to the goal itself */
 				return FALSE;
 			}
