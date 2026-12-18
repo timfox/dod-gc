@@ -1648,10 +1648,17 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			state->cell_n = 0;
 			continue;
 		}
-		if( nz - origin.z > 56.0f && !state->ladder_dir && now - state->path_progress_time > 0.5f &&
+		float prevz = 1e9f;	/* floor height of the node the bot came from (none at the route start: the old rule applies) */
+		if( state->path_idx > 0 )
+		{
+			float qx, qy;
+			Dod_NavNodePos( &g_nav, state->path[state->path_idx - 1], &qx, &qy, &prevz );
+		}
+		if( nz - origin.z > 56.0f && origin.z < prevz - 32.0f && !state->ladder_dir && now - state->path_progress_time > 0.5f &&
 			( state->path_idx == 0 || Dod_NavEdgeKind( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx] ) != DOD_NAV_JUMP ) )
 		{
-			/* nz is above the bot by more than a floor: the bot dropped off the route (or never was on it) and stands below the node. Walking
+			/* nz is above the bot by more than a floor and the bot is also well below the node it came from: it dropped off the route and
+			 * stands below the node (a long ramp edge puts its far node 100+ above a bot that is on it, so the node height alone is no sign). Walking
 			 * at it only pushes into the wall under the ledge until the stall timer runs out and wrongly penalises the edge: plan again from here */
 			int prevNode = -1;
 			float px = 0, py = 0, pz = 0;
