@@ -2534,6 +2534,24 @@ static void StageStep( void )
 							s9->path[2] = 1423;
 							s9->path_len = 3;
 						}
+						if( stage == 12 )
+						{
+							/* plan the route from the graph (r55: node 50 > 53 is no longer a direct link) */
+							int tmp12[DOD_NAV_MAX_PATH], len12 = 0, guard12;
+							if( Dod_NavSearchBegin( &g_nav, from9, to9, pb9->entindex(), gpGlobals->time ) )
+								for( guard12 = 0; guard12 < 200 && ( len12 = Dod_NavSearchStep( &g_nav, 4000, gpGlobals->time, tmp12, DOD_NAV_MAX_PATH ) ) == 0; guard12++ )
+									;
+							ALERT( at_console, "DoD STAGE door: planned route %d > %d has %d nodes:", from9, to9, len12 );
+							for( int q12 = 0; q12 < len12; q12++ )
+								ALERT( at_console, " %d", tmp12[q12] );
+							ALERT( at_console, "\n" );
+							if( len12 > 1 )
+							{
+								for( int q12 = 0; q12 < len12; q12++ )
+									s9->path[q12] = (short)tmp12[q12];
+								s9->path_len = len12;
+							}
+						}
 						s9->path_idx = 0;
 					}
 					/* the other bots stand still, blind and deaf so the staged bot is not pulled into a fight (r50: it was, and dropped its route) */
