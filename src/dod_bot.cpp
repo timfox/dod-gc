@@ -2558,6 +2558,15 @@ static void StageStep( void )
 						ALERT( at_console, "DoD STAGE route: path_idx %d of %d, next node %d, nav_has %d arrived %d, goal kind %d, ground %d\n",
 							r9->path_idx, r9->path_len, ( r9->path_len > r9->path_idx ) ? (int)r9->path[r9->path_idx] : -1,
 							r9->nav_has, r9->nav_arrived, r9->goal_kind, ( pb9->pev->flags & FL_ONGROUND ) ? 1 : 0 );
+					if( r9 && r9->path_len > r9->path_idx )
+					{
+						float qx, qy, qz;
+						Dod_NavNodePos( &g_nav, r9->path[r9->path_idx], &qx, &qy, &qz );
+						ALERT( at_console, "DoD STAGE node: next node %d is %.0f away on the floor plane, %.0f above the bot's origin, jump edge next %d, vel %.0f,%.0f yaw %.0f\n",
+							r9->path[r9->path_idx], ( Vector( qx, qy, 0 ) - Vector( pb9->pev->origin.x, pb9->pev->origin.y, 0 ) ).Length(), qz - pb9->pev->origin.z,
+							( r9->path_idx + 1 < r9->path_len && Dod_NavEdgeKind( &g_nav, r9->path[r9->path_idx], r9->path[r9->path_idx + 1] ) == DOD_NAV_JUMP ) ? 1 : 0,
+							pb9->pev->velocity.x, pb9->pev->velocity.y, pb9->pev->angles.y );
+					}
 				}
 			}
 		}
