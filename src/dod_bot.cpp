@@ -1833,7 +1833,8 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			}
 			if( state->jl_count >= 3 )
 			{
-				ALERT( at_console, "DoD bot %s: jump link %d -> %d failed 3 times, penalised for 30 s, replanning\n", STRING( pBot->pev->netname ), (int)lf, (int)lt );
+				ALERT( at_console, "DoD bot %s: jump link %d -> %d failed 3 times, penalised for 30 s, replanning: bot %.0f,%.0f,%.0f node %.0f,%.0f,%.0f dist %.0f speed %.0f on ground %d\n",
+					STRING( pBot->pev->netname ), (int)lf, (int)lt, origin.x, origin.y, origin.z, nx, ny, nz, dist, spd, ( pBot->pev->flags & FL_ONGROUND ) ? 1 : 0 );
 				Dod_NavPenalize( &g_nav, lf, lt, now + 30.0f );
 				state->jl_count = 0;
 				state->path_len = 0;
