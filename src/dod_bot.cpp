@@ -1644,6 +1644,13 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 					UTIL_TraceHull( origin, Vector( mx, my, origin.z ), ignore_monsters, human_hull, pBot->edict(), &mt );
 					if( mt.flFraction < 1.0f )
 					{
+						static float next_hold_log;	/* gap hold, at most every 2 s */
+						if( now >= next_hold_log )
+						{
+							next_hold_log = now + 2.0f;
+							ALERT( at_console, "DoD bot %s: keeps heading for node %d (%.0f away, next node %d not walkable from %.0f,%.0f,%.0f)\n",
+								STRING( pBot->pev->netname ), state->path[state->path_idx], dist, state->path[state->path_idx + 1], origin.x, origin.y, origin.z );
+						}
 						*target = Vector( nx, ny, nz );
 						return TRUE;
 					}
