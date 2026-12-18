@@ -1845,7 +1845,15 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 							CBaseEntity *pd = CBaseEntity::Instance( blocker );
 							next_open[slot] = now + 4.0f;
 							if( pd )
+							{
+								const Vector before = blocker->v.angles;
 								pd->Use( pBot, pBot, USE_TOGGLE, 0 );
+								/* whether the door actually started to move: avelocity/velocity set and a think scheduled */
+								ALERT( at_console, "DoD bot door ent %d after Use: angles %.0f,%.0f,%.0f (was %.0f,%.0f,%.0f) avel %.0f,%.0f,%.0f vel %.0f,%.0f,%.0f nextthink in %.2f s\n",
+									ENTINDEX( blocker ), blocker->v.angles.x, blocker->v.angles.y, blocker->v.angles.z, before.x, before.y, before.z,
+									blocker->v.avelocity.x, blocker->v.avelocity.y, blocker->v.avelocity.z,
+									blocker->v.velocity.x, blocker->v.velocity.y, blocker->v.velocity.z, blocker->v.nextthink - gpGlobals->time );
+							}
 							ALERT( at_console, "DoD bot %s opens door %s ent %d (stuck on edge %d -> %d), name '%s' spawnflags 0x%x angles %.0f,%.0f,%.0f solid %d\n", STRING( pBot->pev->netname ),
 								STRING( blocker->v.classname ), ENTINDEX( blocker ), state->path_idx > 0 ? (int)state->path[state->path_idx - 1] : -1,
 								(int)state->path[state->path_idx], STRING( blocker->v.targetname ), (unsigned)blocker->v.spawnflags,
