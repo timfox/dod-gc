@@ -1568,6 +1568,9 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 	state->want_jump = now < state->jump_until;
 	if( !g_nav.node_count || !state->nav_has || state->nav_arrived )
 	{
+		if( state->path_len > 0 )
+			ALERT( at_console, "DoD bot %s: route dropped, %s (route %d/%d)\n", STRING( pBot->pev->netname ),
+				state->nav_arrived ? "marked arrived" : !state->nav_has ? "destination cleared" : "no waypoint graph", state->path_idx, state->path_len );
 		state->path_len = 0;
 		state->ladder_dir = 0;
 		return FALSE;
@@ -1972,6 +1975,9 @@ static void SetDest( DodBotState *state, const Vector &pos, int id )
 {
 	if( !state->nav_has || state->nav_id != id || ( pos - state->nav_pos ).Length() > 150.0f )
 	{
+		if( state->path_len > 0 )
+			ALERT( at_console, "DoD bot route dropped: destination %d -> %d, moved %.0f units (route %d/%d)\n",
+				state->nav_has ? state->nav_id : -1, id, state->nav_has ? ( pos - state->nav_pos ).Length() : 0.0f, state->path_idx, state->path_len );
 		state->path_len = 0;
 		state->path_replan = 0.0f;
 	}
@@ -2951,6 +2957,8 @@ static void GateJump( CBasePlayer *pBot, DodBotState *state, unsigned short *but
 		state->hold_heading_until = now + 0.6f;
 		if( now - refused[bi] < 4.0f && state->path_len > 0 && state->path_idx > 0 )
 		{
+			ALERT( at_console, "DoD bot %s: route dropped, jump refused twice in 4 s on edge %d -> %d, penalised for 25 s, bot %.0f,%.0f,%.0f\n", STRING( pBot->pev->netname ),
+				state->path[state->path_idx - 1], state->path[state->path_idx], o.x, o.y, o.z );
 			Dod_NavPenalize( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx], now + 25.0f );
 			state->path_len = 0;
 			state->path_replan = now;
