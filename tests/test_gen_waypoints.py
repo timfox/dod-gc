@@ -325,3 +325,21 @@ def test_caen_spawn_building_step_is_a_launch_point_for_the_ledge_jump():
     assert graph["nodes"][step][2] - graph["nodes"][413][2] == 16
     assert (53, gen_waypoints.KIND_JUMP) in [(t, k) for t, k, _c in adj[step]]
     assert (step, gen_waypoints.KIND_WALK) in [(t, k) for t, k, _c in adj[413]]
+
+
+def test_caen_south_corridor_node_sits_mid_corridor():
+    """Waypoint 1421 on dod_caen stood on the south edge of a 48 unit wide corridor, right beside an alcove; bots that
+    arrived there drifted into the alcove and ran into its wall (stall hops at -640,-2951). It sits mid-corridor now and
+    its edges stay plain walks."""
+    import pathlib
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    x, y, z = graph["nodes"][1421]
+    assert -3000 <= y <= -2976, (x, y, z)
+    assert {e[0] for e in graph["adj"][1421]} == {21, 111}
+    assert all(e[1] == gen_waypoints.KIND_WALK for e in graph["adj"][1421])
