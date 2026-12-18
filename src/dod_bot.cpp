@@ -2494,8 +2494,9 @@ static void StageStep( void )
 	static float armed_at;
 	static int g_track_victim;
 	static float g_track_until, g_track_next;
-	if( stage == 9 || stage == 10 || stage == 11 )
+	if( stage >= 9 && stage <= 12 )
 	{
+		/* test scenario 12 (dod_caen 50 > 53 jump): like 11 but the bot starts at node 50, the other jump link that failed 3x. */
 		/* test scenario 11 (dod_caen step jump): the bot starts at node 1425 with route 1425 > 53, the jump link that failed 3x in earlier runs. */
 		/* test scenario 10 (dod_caen pillar gap): same as 9 but the bot starts at node 791 with route 791 > 1426 > 1423 through the gap between the two pillars. */
 		/* test scenario 9 (dod_caen corridor door): the first bot is put at node 1421 facing node 111 with that two-node route, so the
@@ -2518,8 +2519,8 @@ static void StageStep( void )
 					CBasePlayer *pb9 = PlayerAt( bot9 );
 					DodBotState *s9 = BotState( bot9 );
 					float ax, ay, az, bx, by, bz;
-					const int from9 = ( stage == 10 ) ? 791 : ( stage == 11 ) ? 1425 : 1421;
-					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 11 ) ? 53 : 111;
+					const int from9 = ( stage == 10 ) ? 791 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
+					const int to9 = ( stage == 10 ) ? 1426 : ( stage >= 11 ) ? 53 : 111;
 					Dod_NavNodePos( &g_nav, from9, &ax, &ay, &az );
 					Dod_NavNodePos( &g_nav, to9, &bx, &by, &bz );
 					StagePlace( pb9, Vector( ax, ay, az + 36.0f ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
