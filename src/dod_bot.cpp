@@ -1705,6 +1705,7 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 		}
 		else if( now - state->path_progress_time > DOD_BOT_NODE_STALL )
 		{
+			int opened_door = 0;
 			TraceResult line, hull;
 			UTIL_TraceLine( origin + Vector( 0, 0, 18 ), Vector( nx, ny, nz + 18.0f ), ignore_monsters, pBot->edict(), &line );
 			UTIL_TraceHull( origin + Vector( 0, 0, 18 ), Vector( nx, ny, nz + 18.0f ), ignore_monsters, human_hull, pBot->edict(), &hull );
@@ -1833,10 +1834,30 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 							ALERT( at_console, "DoD bot %s breaks func_breakable ent %d (health %.0f)\n", STRING( pBot->pev->netname ), ENTINDEX( blocker ), blocker->v.health );
 						}
 					}
+					else if( FClassnameIs( blocker, "func_door" ) || FClassnameIs( blocker, "func_door_rotating" ) )
+					{
+						/* a closed door across the route (caen's corridor door at 1421 -> 111, ent 152): the bot opens it as a player would with
+						 * USE, at most once every 4 s per door, and the edge stays usable instead of being avoided for 15 minutes */
+						static float next_open[16];
+						const int slot = ENTINDEX( blocker ) & 15;
+						if( now >= next_open[slot] )
+						{
+							CBaseEntity *pd = CBaseEntity::Instance( blocker );
+							next_open[slot] = now + 4.0f;
+							if( pd )
+								pd->Use( pBot, pBot, USE_TOGGLE, 0 );
+							ALERT( at_console, "DoD bot %s opens door %s ent %d (stuck on edge %d -> %d), name '%s' spawnflags 0x%x angles %.0f,%.0f,%.0f solid %d\n", STRING( pBot->pev->netname ),
+								STRING( blocker->v.classname ), ENTINDEX( blocker ), state->path_idx > 0 ? (int)state->path[state->path_idx - 1] : -1,
+								(int)state->path[state->path_idx], STRING( blocker->v.targetname ), (unsigned)blocker->v.spawnflags,
+								blocker->v.angles.x, blocker->v.angles.y, blocker->v.angles.z, (int)blocker->v.solid );
+						}
+						opened_door = 1;
+					}
 					else
 						BlockEdgesAround( blocker, now );
 				}
 			}
+			if( !opened_door )
 			{
 				/* an edge that traps bots again and again stays avoided longer each time (30 s, 60 s, ... up to 15 minutes), for every bot */
 				const int from = state->path_idx > 0 ? state->path[state->path_idx - 1] : -1;
