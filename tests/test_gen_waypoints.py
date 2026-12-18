@@ -362,3 +362,22 @@ def test_caen_narrow_gap_between_pillars_has_a_centre_waypoint():
     assert {e[0] for e in graph["adj"][mid]} == {791, 1423}
     assert 1423 not in {e[0] for e in graph["adj"][791]}
     assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 791, 1423)
+
+
+def test_caen_stair_node_50_has_no_direct_jump_to_the_spawn_ledge():
+    """Waypoint 50 on dod_caen stands on a stair of 16-unit steps; the 40-unit diagonal jump from it to 53 never worked
+    (bots failed it three times). Bots now go 50 > 413 > 1425 > 53 instead."""
+    import pathlib
+    import sys
+
+    import pytest
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    if not (root / "data/waypoints/dod_caen.wpt").exists():
+        pytest.skip("no dod_caen.wpt")
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    assert 53 not in [to for to, _k, _c in graph["adj"][50]]
+    assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 50, 53) == [50, 413, 1425, 53]
