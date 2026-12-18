@@ -2571,6 +2571,7 @@ static void StageStep( void )
 						s9->path_idx = 0;
 						if( stage == 12 )
 						{
+							s9->path_idx = 1;	/* r62: the bot stands on node 50 already; aiming at it first let the first frame run at full speed (fwd 0.96) toward 413 and overshoot it */
 							s9->stage_role = 3;
 							s9->path_goal = s9->nav_id;	/* the staged route belongs to the bot's current destination: else the route walker sees a new goal and plans again at once (r57) */
 						}
