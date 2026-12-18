@@ -160,6 +160,7 @@ typedef struct DodBotState {
 	int stall_jumped;		/* a stalled route got its one jump before it is replanned */
 	short jl_from, jl_to;	/* the jump link being tried, how many launches, since when (a miss is retried from a run-up, then the edge is penalised) */
 	int jl_count;
+	float approach_until;	/* near a jump take-off node: walk slowly until this time so the bot stops on it instead of running past */
 	int jl_has_spot;	/* after a miss: a higher launch spot within 64 units of the foot of the link is walked to first, and jumped from */
 	float jl_spot_until, jl_spot_try;
 	Vector jl_spot;
@@ -1630,6 +1631,8 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 		 * floor, or it jumps from 22 units below and 37 away and the lip is 60 high instead of 38 (charlie's roof lip); after 4 s of trying it counts as reached */
 		const BOOL jump_next = !last && Dod_NavEdgeKind( &g_nav, state->path[state->path_idx], state->path[state->path_idx + 1] ) == DOD_NAV_JUMP;
 		const BOOL strict = jump_next && now - state->path_progress_time < 4.0f;
+		if( strict && dist < 90.0f && dist >= 20.0f )
+			state->approach_until = now + 0.2f;
 		if( dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
 		{
 			if( !last && !strict && dist > 12.0f && now - state->path_progress_time < 3.0f )
@@ -3484,6 +3487,11 @@ static void RunBot( int index, CBasePlayer *pBot )
 		}
 	}
 	seg.mark();
+	if( gpGlobals->time < state->approach_until && !state->want_jump && !state->ladder_dir )
+	{
+		move.forward *= 0.35f;
+		move.side *= 0.35f;
+	}
 	BOOL zone_stop = FALSE;	/* the zone guard is holding the bot back this frame: no jump either */
 	if( g_nav.zone_count )
 	{
