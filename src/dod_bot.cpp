@@ -1652,6 +1652,22 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 								STRING( pBot->pev->netname ), state->path[state->path_idx], dist, state->path[state->path_idx + 1], origin.x, origin.y, origin.z,
 								mt.vecEndPos.x, mt.vecEndPos.y, mt.vecEndPos.z, mt.pHit ? STRING( mt.pHit->v.classname ) : "world" );
 						}
+						/* the way to the next node is shut by a door (caen's corridor door at 1421 -> 111): open it as a player would with USE,
+						 * at most once every 4 s per door, instead of holding at this node until the hold times out */
+						if( mt.pHit && ( FClassnameIs( mt.pHit, "func_door" ) || FClassnameIs( mt.pHit, "func_door_rotating" ) ) )
+						{
+							static float next_hold_open[16];
+							const int dslot = ENTINDEX( mt.pHit ) & 15;
+							if( now >= next_hold_open[dslot] )
+							{
+								CBaseEntity *pd = CBaseEntity::Instance( mt.pHit );
+								next_hold_open[dslot] = now + 4.0f;
+								if( pd )
+									pd->Use( pBot, pBot, USE_TOGGLE, 0 );
+								ALERT( at_console, "DoD bot %s opens door %s ent %d before holding at node %d\n", STRING( pBot->pev->netname ),
+									STRING( mt.pHit->v.classname ), ENTINDEX( mt.pHit ), state->path[state->path_idx] );
+							}
+						}
 						*target = Vector( nx, ny, nz );
 						return TRUE;
 					}
