@@ -278,3 +278,27 @@ def test_ledge_check_flags_the_old_spawn_ledge_nodes_but_not_the_fixed_ones():
     assert gen_waypoints.ledge_nodes(hull, [(3488.0, nodes[74][1], -4.0)]) == [0]
     assert 74 not in gen_waypoints.ledge_nodes(hull, nodes)
     assert 449 not in gen_waypoints.ledge_nodes(hull, nodes)
+
+
+def test_fix_ledges_moves_caen_nodes_inward_and_keeps_routes():
+    """dod_caen had 108 waypoints within 16 units of a drop over 48; --fix-ledges moved 69 of them inward each edge
+    keeping the kind it had. The rest have no nearby safe spot on the same floor. Needs the retail map."""
+    import pathlib
+    import sys
+
+    import pytest
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    bsp_path = root / "content/dod/maps/dod_caen.bsp"
+    if not bsp_path.exists():
+        pytest.skip("no dod_caen.bsp")
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    bsp = gen_waypoints.Bsp(bsp_path.read_bytes())
+    hull = gen_waypoints.CompositeHull(gen_waypoints.Hull(bsp.planes, bsp.clipnodes, bsp.hull1_root),
+                                       gen_waypoints.solid_brush_hulls(bsp, gen_waypoints.DEFAULT_SOLID))
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    nodes = [tuple(n) for n in graph["nodes"]]
+    assert len(gen_waypoints.ledge_nodes(hull, nodes)) <= 39
+    assert gen_waypoints.shortest_path(nodes, graph["adj"], 791, 170)

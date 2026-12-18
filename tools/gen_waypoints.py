@@ -569,6 +569,48 @@ def ledge_nodes(hull, nodes, margin=16.0, drop=48.0):
     return out
 
 
+def fix_ledge_nodes(hull, nodes, adj, margin=16.0, drop=48.0):
+    """Move each ledge waypoint inward (up to 32 units, same floor within 18 units) to the nearest spot that is no longer
+    on a ledge edge, provided every edge touching it keeps the kind it had. Returns (moved, left_alone)."""
+    incoming = [[] for _ in nodes]
+    for i, outs in enumerate(adj):
+        for to, _k, _c in outs:
+            incoming[to].append(i)
+    moved, left = 0, 0
+    for i in ledge_nodes(hull, nodes, margin, drop):
+        x, y, z = nodes[i]
+        cands = []
+        for r in (8, 16, 24, 32):
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (.7, -.7), (-.7, .7), (-.7, -.7)):
+                cands.append((r, x + dx * r, y + dy * r))
+        done = False
+        for _r, cx, cy in cands:
+            gz = find_ground(hull, cx, cy, z + 18.0, z - 18.0)
+            if gz is None:
+                continue
+            new = (cx, cy, gz)
+            if ledge_nodes(hull, [new], margin, drop):
+                continue
+            ok = True
+            for n, (to, kind, _c) in enumerate(adj[i]):
+                if straight_kind(hull, new, nodes[to]) != kind:
+                    ok = False
+                    break
+            if ok:
+                for src in incoming[i]:
+                    for to, kind, _c in adj[src]:
+                        if to == i and straight_kind(hull, nodes[src], new) != kind:
+                            ok = False
+            if ok:
+                nodes[i] = new
+                moved += 1
+                done = True
+                break
+        if not done:
+            left += 1
+    return moved, left
+
+
 # --- .wpt ------------------------------------------------------------------------------------------------
 def fix_jump_edges(hull, nodes, adj):
     """Make every walk edge that has to hop up a ledge a jump edge (bots only jump on those). Returns the count."""
@@ -674,6 +716,8 @@ def main(argv=None):
     ap.add_argument("--toggle-walls", action="store_true", help="treat func_wall_toggle brushes as solid too")
     ap.add_argument("--fix-jumps", metavar="WPT", help="instead of flooding, turn the walk edges of this .wpt that need a "
                     "hop up a ledge into jump edges and write the result to -o")
+    ap.add_argument("--fix-ledges", metavar="WPT", help="move the waypoints of this .wpt that sit on a ledge edge inward "
+                    "(edges keep their kind) and write the result to -o")
     ap.add_argument("--check-ledges", metavar="WPT", help="list the waypoints of this .wpt that sit on a ledge edge")
     ap.add_argument("--radius", type=int, default=384, help="every walkable cell is within this path cost of a waypoint")
     args = ap.parse_args(argv)
@@ -693,6 +737,16 @@ def main(argv=None):
         bad = ledge_nodes(hull, [tuple(n) for n in g["nodes"]])
         print(f"{len(bad)} waypoints on a ledge edge: {bad}", file=sys.stderr)
         return 1 if bad else 0
+
+    if args.fix_ledges:
+        with open(args.fix_ledges, "rb") as fh:
+            g = read_wpt(fh.read())
+        nodes, adj = [tuple(float(v) for v in n) for n in g["nodes"]], g["adj"]
+        moved, left = fix_ledge_nodes(hull, nodes, adj)
+        print(f"{moved} ledge waypoints moved inward, {left} left alone", file=sys.stderr)
+        with open(args.output, "wb") as fh:
+            fh.write(write_wpt(nodes, adj, g["bsp_size"], g["cell"], g["radius"]))
+        return 0
 
     if args.fix_jumps:
         with open(args.fix_jumps, "rb") as fh:
