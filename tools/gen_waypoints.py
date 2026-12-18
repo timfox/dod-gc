@@ -553,6 +553,22 @@ def build_walkable_graph(hull, cells, edges, order, radius, forced, rounds=10):
     return wps, adj, len(bad)
 
 
+def ledge_nodes(hull, nodes, margin=16.0, drop=48.0):
+    """Indexes of waypoints a bot standing on could be pushed off: the floor 'margin' units to a side is more than
+    'drop' units lower (or gone). Bots centred on such a node fall off the ledge (dod_caen spawn building)."""
+    out = []
+    for i, (x, y, z) in enumerate(nodes):
+        for dx, dy in ((margin, 0), (-margin, 0), (0, margin), (0, -margin)):
+            tr = hull.trace((x, y, z + 1.0), (x + dx, y + dy, z + 1.0))
+            if tr.startsolid or tr.fraction < 1.0:
+                continue  # a wall there, not a drop
+            gz = find_ground(hull, x + dx, y + dy, z + 1.0, z - 300.0)
+            if gz is None or z - gz > drop:
+                out.append(i)
+                break
+    return out
+
+
 # --- .wpt ------------------------------------------------------------------------------------------------
 def fix_jump_edges(hull, nodes, adj):
     """Make every walk edge that has to hop up a ledge a jump edge (bots only jump on those). Returns the count."""
@@ -658,6 +674,7 @@ def main(argv=None):
     ap.add_argument("--toggle-walls", action="store_true", help="treat func_wall_toggle brushes as solid too")
     ap.add_argument("--fix-jumps", metavar="WPT", help="instead of flooding, turn the walk edges of this .wpt that need a "
                     "hop up a ledge into jump edges and write the result to -o")
+    ap.add_argument("--check-ledges", metavar="WPT", help="list the waypoints of this .wpt that sit on a ledge edge")
     ap.add_argument("--radius", type=int, default=384, help="every walkable cell is within this path cost of a waypoint")
     args = ap.parse_args(argv)
 
@@ -669,6 +686,13 @@ def main(argv=None):
     if extras:
         print(f"solid brush entities: {len(extras)} block the walk", file=sys.stderr)
         hull = CompositeHull(hull, extras)
+
+    if args.check_ledges:
+        with open(args.check_ledges, "rb") as fh:
+            g = read_wpt(fh.read())
+        bad = ledge_nodes(hull, [tuple(n) for n in g["nodes"]])
+        print(f"{len(bad)} waypoints on a ledge edge: {bad}", file=sys.stderr)
+        return 1 if bad else 0
 
     if args.fix_jumps:
         with open(args.fix_jumps, "rb") as fh:

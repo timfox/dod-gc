@@ -254,3 +254,27 @@ def test_caen_spawn_ledge_nodes_keep_clear_of_the_drop():
         if z == -4 and 3200 < y < 3600:
             assert x <= 3464, (index, (x, y, z))
     assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 74, 449)
+
+
+def test_ledge_check_flags_the_old_spawn_ledge_nodes_but_not_the_fixed_ones():
+    """ledge_nodes finds waypoints with a drop right beside them; the spawn-building waypoints moved in from the edge
+    must not be among them. Needs the retail map, so it is skipped without it."""
+    import pathlib
+    import sys
+
+    import pytest
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    bsp_path = root / "content/dod/maps/dod_caen.bsp"
+    if not bsp_path.exists():
+        pytest.skip("no dod_caen.bsp")
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    bsp = gen_waypoints.Bsp(bsp_path.read_bytes())
+    hull = gen_waypoints.Hull(bsp.planes, bsp.clipnodes, bsp.hull1_root)
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    nodes = [tuple(n) for n in graph["nodes"]]
+    assert gen_waypoints.ledge_nodes(hull, [(3488.0, nodes[74][1], -4.0)]) == [0]
+    assert 74 not in gen_waypoints.ledge_nodes(hull, nodes)
+    assert 449 not in gen_waypoints.ledge_nodes(hull, nodes)
