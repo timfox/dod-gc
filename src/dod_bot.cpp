@@ -2399,6 +2399,8 @@ static float g_stage_until;
 static int g_stage_node_a, g_stage_node_c;
 static float g_stage_yaw;
 static int g_stage_point;
+static int g_stage_cmd_bot;
+static float g_stage_log_until;	/* stage 9-11: log the staged bot's move command every 0.25 s until this time */
 
 static void StagePlace( CBasePlayer *pBot, const Vector &pos, float yaw )
 {
@@ -2542,6 +2544,8 @@ static void StageStep( void )
 							so->stage_role = 2;
 					}
 					placed9 = 1;
+					g_stage_log_until = now + 4.0f;
+					g_stage_cmd_bot = bot9;
 					ALERT( at_console, "DoD STAGE door: bot %s placed at node %d (%.0f,%.0f,%.0f), route to %d (%.0f,%.0f,%.0f)\n",
 						STRING( pb9->pev->netname ), from9, ax, ay, az, to9, bx, by, bz );
 				}
@@ -3755,6 +3759,17 @@ static void RunBot( int index, CBasePlayer *pBot )
 	{
 		PhaseTimer timer( DOD_PH_MOVE );
 		GateJump( pBot, state, &buttons, jump_why );
+		if( g_stage_log_until > gpGlobals->time && g_stage_cmd_bot == pBot->entindex() )
+		{
+			static float next_cmd_log;
+			if( gpGlobals->time >= next_cmd_log )
+			{
+				next_cmd_log = gpGlobals->time + 0.25f;
+				ALERT( at_console, "DoD STAGE cmd: pos %.0f,%.0f,%.0f vel %.0f,%.0f view yaw %.0f fwd %.2f side %.2f buttons 0x%x jump_why %d want_jump %d nav_has %d arrived %d fight %d\n",
+					pBot->pev->origin.x, pBot->pev->origin.y, pBot->pev->origin.z, pBot->pev->velocity.x, pBot->pev->velocity.y, viewangles[1],
+					move.forward, move.side, (unsigned)buttons, jump_why, state->want_jump, state->nav_has, state->nav_arrived, fight ? 1 : 0 );
+			}
+		}
 		if( CVAR_GET_FLOAT( "dod_bot_jumplog" ) != 0.0f )
 			JumpDiag( pBot, buttons, jump_why );
 		( *g_engfuncs.pfnRunPlayerMove )( pBot->edict(), viewangles, move.forward * speed, move.side * speed, 0, buttons, 0, msec );
