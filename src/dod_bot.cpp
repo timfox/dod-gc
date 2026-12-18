@@ -2492,6 +2492,53 @@ static void StageStep( void )
 	static float armed_at;
 	static int g_track_victim;
 	static float g_track_until, g_track_next;
+	if( stage == 9 )
+	{
+		/* test scenario 9 (dod_caen corridor door): the first bot is put at node 1421 facing node 111 with that two-node route, so the
+		 * door that shuts the corridor there is met in every run. Reads from the log: 'opens door' lines, the bot's position each second. */
+		static int placed9;
+		static float next9;
+		static int bot9 = -1;
+		if( g_nav.node_count > 1426 )
+		{
+			if( !placed9 )
+			{
+				for( int k = 1; k <= gpGlobals->maxClients && bot9 < 0; k++ )
+				{
+					CBasePlayer *p = PlayerAt( k );
+					if( p && p->IsAlive() && DodBots_IsBot( p ) )
+						bot9 = k;
+				}
+				if( bot9 > 0 )
+				{
+					CBasePlayer *pb9 = PlayerAt( bot9 );
+					DodBotState *s9 = BotState( bot9 );
+					float ax, ay, az, bx, by, bz;
+					Dod_NavNodePos( &g_nav, 1421, &ax, &ay, &az );
+					Dod_NavNodePos( &g_nav, 111, &bx, &by, &bz );
+					StagePlace( pb9, Vector( ax, ay, az + 36.0f ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
+					if( s9 )
+					{
+						s9->path[0] = 1421;
+						s9->path[1] = 111;
+						s9->path_len = 2;
+						s9->path_idx = 0;
+					}
+					placed9 = 1;
+					ALERT( at_console, "DoD STAGE door: bot %s placed at node 1421 (%.0f,%.0f,%.0f), route to 111 (%.0f,%.0f,%.0f)\n",
+						STRING( pb9->pev->netname ), ax, ay, az, bx, by, bz );
+				}
+			}
+			else if( now >= next9 )
+			{
+				CBasePlayer *pb9 = PlayerAt( bot9 );
+				next9 = now + 1.0f;
+				if( pb9 )
+					ALERT( at_console, "DoD STAGE door: bot at %.0f,%.0f,%.0f\n", pb9->pev->origin.x, pb9->pev->origin.y, pb9->pev->origin.z );
+			}
+		}
+		return;
+	}
 	if( stage == 8 )
 	{
 		/* test scenario 8 (grenades): the Allies bot stands still, perceives and fights; the Axis bot stands still and blind 220 units
