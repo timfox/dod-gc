@@ -237,3 +237,20 @@ def test_caen_axis_street_is_routed_between_the_pillars():
                 y_at_pillar = y0 + (y1 - y0) * (2584 - x0) / (x1 - x0)
                 assert 3392 <= y_at_pillar <= 3408, (a, b, nodes[a], nodes[b])
     assert gen_waypoints.shortest_path(nodes, graph["adj"], 791, 170)
+
+
+def test_caen_spawn_ledge_nodes_keep_clear_of_the_drop():
+    """The floor of the spawn-building ledge on dod_caen ends at x=3490, with a 72 unit drop to the street. Waypoints on
+    x=3488 put the bot's centre over the edge and bots fell off it again and again; they must stay well inside."""
+    import pathlib
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    for index, (x, y, z) in enumerate(graph["nodes"]):
+        if z == -4 and 3200 < y < 3600:
+            assert x <= 3464, (index, (x, y, z))
+    assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 74, 449)
