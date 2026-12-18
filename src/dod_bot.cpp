@@ -1642,14 +1642,15 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 				if( fabsf( mz - origin.z ) < 40.0f )
 				{
 					UTIL_TraceHull( origin, Vector( mx, my, origin.z ), ignore_monsters, human_hull, pBot->edict(), &mt );
-					if( mt.flFraction < 1.0f )
+					if( mt.flFraction < 1.0f && !mt.fStartSolid && !mt.fAllSolid )	/* a trace that starts inside a wall (bot hugging it) says nothing about the gap */
 					{
 						static float next_hold_log;	/* gap hold, at most every 2 s */
 						if( now >= next_hold_log )
 						{
 							next_hold_log = now + 2.0f;
-							ALERT( at_console, "DoD bot %s: keeps heading for node %d (%.0f away, next node %d not walkable from %.0f,%.0f,%.0f)\n",
-								STRING( pBot->pev->netname ), state->path[state->path_idx], dist, state->path[state->path_idx + 1], origin.x, origin.y, origin.z );
+							ALERT( at_console, "DoD bot %s: keeps heading for node %d (%.0f away, next node %d not walkable from %.0f,%.0f,%.0f, blocked at %.0f,%.0f,%.0f by %s)\n",
+								STRING( pBot->pev->netname ), state->path[state->path_idx], dist, state->path[state->path_idx + 1], origin.x, origin.y, origin.z,
+								mt.vecEndPos.x, mt.vecEndPos.y, mt.vecEndPos.z, mt.pHit ? STRING( mt.pHit->v.classname ) : "world" );
 						}
 						*target = Vector( nx, ny, nz );
 						return TRUE;
