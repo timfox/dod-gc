@@ -302,3 +302,26 @@ def test_fix_ledges_moves_caen_nodes_inward_and_keeps_routes():
     nodes = [tuple(n) for n in graph["nodes"]]
     assert len(gen_waypoints.ledge_nodes(hull, nodes)) <= 39
     assert gen_waypoints.shortest_path(nodes, graph["adj"], 791, 170)
+
+
+def test_caen_spawn_building_step_is_a_launch_point_for_the_ledge_jump():
+    """On dod_caen the way up into the spawn building from the street was one jump link of 40 units from the foot of a
+    16-unit step, which a bot launching there cannot make. The jump now starts on top of the step (a 24-unit hop)."""
+    import pathlib
+    import sys
+
+    import pytest
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    if not (root / "content/dod/maps/dod_caen.bsp").exists():
+        pytest.skip("no dod_caen.bsp")
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    adj = graph["adj"]
+    assert not any(to == 53 for to, _k, _c in adj[413])
+    step = 1425
+    assert graph["nodes"][step][2] - graph["nodes"][413][2] == 16
+    assert (53, gen_waypoints.KIND_JUMP) in [(t, k) for t, k, _c in adj[step]]
+    assert (step, gen_waypoints.KIND_WALK) in [(t, k) for t, k, _c in adj[413]]
