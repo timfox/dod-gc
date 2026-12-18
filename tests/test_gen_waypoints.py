@@ -343,3 +343,22 @@ def test_caen_south_corridor_node_sits_mid_corridor():
     assert -3000 <= y <= -2976, (x, y, z)
     assert {e[0] for e in graph["adj"][1421]} == {21, 111}
     assert all(e[1] == gen_waypoints.KIND_WALK for e in graph["adj"][1421])
+
+
+def test_caen_narrow_gap_between_pillars_has_a_centre_waypoint():
+    """On dod_caen the walk from 791 to 1423 passes a gap between two pillars only ~44 units wide for a 32 unit hull.
+    Bots heading straight from one end to the other clipped a pillar and stalled, so the gap has its own waypoint on
+    its centre line and the long edge is gone."""
+    import pathlib
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    mid = 1426
+    assert 3400 <= graph["nodes"][mid][1] <= 3408
+    assert {e[0] for e in graph["adj"][mid]} == {791, 1423}
+    assert 1423 not in {e[0] for e in graph["adj"][791]}
+    assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 791, 1423)
