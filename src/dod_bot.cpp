@@ -2088,6 +2088,8 @@ static const char *const g_goal_names[DOD_GOAL_COUNT] = { "capture", "defend", "
 
 static void SetDest( DodBotState *state, const Vector &pos, int id )
 {
+	if( state->stage_role == 3 && state->nav_has )
+		return;	/* test bot on a staged route keeps its staged destination (r83: the bot's own goal moved it >150 units and dropped the route on frame 1, so 97 > 810 was never walked) */
 	if( !state->nav_has || state->nav_id != id || ( pos - state->nav_pos ).Length() > 150.0f )
 	{
 		if( state->path_len > 0 )
@@ -2616,6 +2618,11 @@ static void StageStep( void )
 							s9->path_len = plan12_len;
 						}
 						s9->path_idx = 0;
+						if( stage >= 14 )
+						{
+							s9->nav_has = 1;	/* r83: SetDest ignores staged bots once a destination exists */
+							s9->nav_id = to9;
+						}
 						if( stage >= 14 )
 							s9->nav_pos = Vector( bx, by, bz );	/* r77: the bot's own goal was within 72 of node 149, so it counted as arrived and never walked; send it to 124 */
 						if( stage == 11 || stage == 13 || stage >= 14 )
