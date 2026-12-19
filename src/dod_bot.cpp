@@ -3856,11 +3856,12 @@ static void RunBot( int index, CBasePlayer *pBot )
 		if( g_stage_log_until > gpGlobals->time && g_stage_cmd_bot == pBot->entindex() )
 		{
 			static float next_cmd_log;
+			const bool after_launch = gpGlobals->time - state->jl_launch_time < 1.0f;	/* every frame for 1 s after a jump press: does the bot leave the ground? */
 			if( gpGlobals->time >= next_cmd_log )
 			{
-				next_cmd_log = gpGlobals->time + 0.25f;
-				ALERT( at_console, "DoD STAGE cmd: pos %.0f,%.0f,%.0f vel %.0f,%.0f view yaw %.0f fwd %.2f side %.2f buttons 0x%x jump_why %d want_jump %d nav_has %d arrived %d fight %d group_wait %d behavior %d zone_stop %d approach %d\n",
-					pBot->pev->origin.x, pBot->pev->origin.y, pBot->pev->origin.z, pBot->pev->velocity.x, pBot->pev->velocity.y, viewangles[1],
+				next_cmd_log = gpGlobals->time + ( after_launch ? 0.0f : 0.25f );
+				ALERT( at_console, "DoD STAGE cmd: ground %d vel z %.0f pos %.0f,%.0f,%.0f vel %.0f,%.0f view yaw %.0f fwd %.2f side %.2f buttons 0x%x jump_why %d want_jump %d nav_has %d arrived %d fight %d group_wait %d behavior %d zone_stop %d approach %d\n",
+					( pBot->pev->flags & FL_ONGROUND ) ? 1 : 0, pBot->pev->velocity.z, pBot->pev->origin.x, pBot->pev->origin.y, pBot->pev->origin.z, pBot->pev->velocity.x, pBot->pev->velocity.y, viewangles[1],
 					move.forward, move.side, (unsigned)buttons, jump_why, state->want_jump, state->nav_has, state->nav_arrived, fight ? 1 : 0,
 					gpGlobals->time < state->group_wait_until ? 1 : 0, (int)state->behavior, zone_stop ? 1 : 0, gpGlobals->time < state->approach_until ? 1 : 0 );
 			}
