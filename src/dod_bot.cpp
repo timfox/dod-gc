@@ -3864,6 +3864,9 @@ static void RunBot( int index, CBasePlayer *pBot )
 				buttons |= IN_JUMP;
 				jump_why = 4;
 				state->still_since = gpGlobals->time;
+				memset( &state->stuck, 0, sizeof( state->stuck ) );	/* the hop is the remedy: a stuck sample from the wait must not turn the bot away as it clears the riser */
+				if( state->stage_role == 3 )
+					state->jl_launch_time = gpGlobals->time;	/* test bots: the stage log then follows the hop frame by frame */
 				ALERT( at_console, "DoD bot %s: hops a low riser at %.0f,%.0f,%.0f after standing against it\n", STRING( pBot->pev->netname ), pBot->pev->origin.x, pBot->pev->origin.y, pBot->pev->origin.z );
 			}
 		}
