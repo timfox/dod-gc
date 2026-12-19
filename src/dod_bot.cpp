@@ -1621,9 +1621,9 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 				if( now >= next_log )
 				{
 					next_log = now + 1.0f;
-					ALERT( at_console, "DoD bot %s: on ladder dir=%d pos %.0f,%.0f,%.0f vel %.0f,%.0f,%.0f movetype %d to %.0f,%.0f,%.0f flags 0x%x\n",
+					ALERT( at_console, "DoD bot %s: on ladder dir=%d pos %.0f,%.0f,%.0f vel %.0f,%.0f,%.0f movetype %d to %.0f,%.0f,%.0f flags 0x%x view %.0f,%.0f\n",
 						STRING( pBot->pev->netname ), state->ladder_dir, origin.x, origin.y, origin.z, pBot->pev->velocity.x,
-						pBot->pev->velocity.y, pBot->pev->velocity.z, (int)pBot->pev->movetype, lx, ly, lz, (int)pBot->pev->flags );
+						pBot->pev->velocity.y, pBot->pev->velocity.z, (int)pBot->pev->movetype, lx, ly, lz, (int)pBot->pev->flags, pBot->pev->v_angle.x, pBot->pev->v_angle.y );
 				}
 			}
 			*target = Vector( lx, ly, lz );
@@ -2549,7 +2549,8 @@ static void StageStep( void )
 	static float armed_at;
 	static int g_track_victim;
 	static float g_track_until, g_track_next;
-	if( stage >= 9 && stage <= 28 )
+	if( stage >= 9 && stage <= 29 )
+		/* test scenario 29 (dod_caen 34 > 35 ladder): the bot starts at node 34 with route 34 > 35, a ladder edge (+184 over 358 units), the first ladder edge tested. */
 		/* test scenario 28 (dod_caen 756 > 437 jump): the bot starts at node 756 with route 756 > 437, a 40-unit climb jump edge. */
 		/* test scenario 27 (dod_caen 291 > 920 jump): the bot starts at node 291 with route 291 > 920, another jump edge. */
 		/* test scenario 24 (dod_caen 260 > 920 jump): the bot starts at node 260 with route 260 > 920, another jump edge. */
@@ -2601,8 +2602,8 @@ static void StageStep( void )
 					CBasePlayer *pb9 = PlayerAt( bot9 );
 					DodBotState *s9 = BotState( bot9 );
 					float ax, ay, az, bx, by, bz;
-					const int from9 = ( stage == 10 ) ? 791 : ( stage == 28 ) ? 756 : ( stage == 27 ) ? 291 : ( stage == 26 ) ? 778 : ( stage == 25 ) ? 187 : ( stage == 24 ) ? 260 : ( stage == 23 ) ? 579 : ( stage == 22 ) ? 457 : ( stage == 21 ) ? 1236 : ( stage == 20 ) ? 138 : ( stage == 19 ) ? 518 : ( stage == 18 ) ? 138 : ( stage == 17 ) ? 97 : ( stage == 16 ) ? 116 : ( stage == 15 ) ? 1371 : ( stage == 14 ) ? 149 : ( stage == 13 ) ? 413 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
-					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 28 ) ? 437 : ( stage == 27 ) ? 920 : ( stage == 26 ) ? 359 : ( stage == 25 ) ? 186 : ( stage == 24 ) ? 920 : ( stage == 23 ) ? 229 : ( stage == 22 ) ? 91 : ( stage == 21 ) ? 425 : ( stage == 20 ) ? 833 : ( stage == 19 ) ? 189 : ( stage == 18 ) ? 522 : ( stage == 17 ) ? 810 : ( stage == 16 ) ? 114 : ( stage == 15 ) ? 1121 : ( stage == 14 ) ? 124 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
+					const int from9 = ( stage == 10 ) ? 791 : ( stage == 29 ) ? 34 : ( stage == 28 ) ? 756 : ( stage == 27 ) ? 291 : ( stage == 26 ) ? 778 : ( stage == 25 ) ? 187 : ( stage == 24 ) ? 260 : ( stage == 23 ) ? 579 : ( stage == 22 ) ? 457 : ( stage == 21 ) ? 1236 : ( stage == 20 ) ? 138 : ( stage == 19 ) ? 518 : ( stage == 18 ) ? 138 : ( stage == 17 ) ? 97 : ( stage == 16 ) ? 116 : ( stage == 15 ) ? 1371 : ( stage == 14 ) ? 149 : ( stage == 13 ) ? 413 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
+					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 29 ) ? 35 : ( stage == 28 ) ? 437 : ( stage == 27 ) ? 920 : ( stage == 26 ) ? 359 : ( stage == 25 ) ? 186 : ( stage == 24 ) ? 920 : ( stage == 23 ) ? 229 : ( stage == 22 ) ? 91 : ( stage == 21 ) ? 425 : ( stage == 20 ) ? 833 : ( stage == 19 ) ? 189 : ( stage == 18 ) ? 522 : ( stage == 17 ) ? 810 : ( stage == 16 ) ? 114 : ( stage == 15 ) ? 1121 : ( stage == 14 ) ? 124 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
 					Dod_NavNodePos( &g_nav, from9, &ax, &ay, &az );
 					Dod_NavNodePos( &g_nav, to9, &bx, &by, &bz );
 					StagePlace( pb9, Vector( ax, ay, az + ( stage == 22 ? 2.0f : stage >= 15 ? 4.0f : 0.0f ) ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
@@ -3838,6 +3839,9 @@ static void RunBot( int index, CBasePlayer *pBot )
 		move.fire = 0;
 		move.reload = 1;
 	}
+	/* the ladder code in pm_shared reads the forward BUTTON, not the forward move value: without it a bot on a ladder hung at its foot (caen 34 > 35, test scenario 29) */
+	if( state->ladder_dir && !fight && move.forward > 0.5f )
+		buttons |= IN_FORWARD;
 	if( move.fire )
 		buttons |= IN_ATTACK;
 	if( move.reload )
