@@ -403,3 +403,26 @@ def test_caen_stair_node_is_on_a_step_reachable_from_the_street():
     assert all(z == -76 for z in street)
     assert nodes[50][2] - max(street) == 16
     assert gen_waypoints.shortest_path(nodes, graph["adj"], 50, 53) == [50, 413, 1425, 53]
+
+
+def test_caen_shelf_node_1425_is_not_inside_the_riser():
+    """Waypoint 1425 on dod_caen sat inside the solid corner of the riser below the spawn ledge, so a bot placed on it
+    could not move or jump. It now stands on open floor of the same 28-unit shelf."""
+    import pathlib
+    import sys
+
+    import pytest
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    if not (root / "content/dod/maps/dod_caen.bsp").exists():
+        pytest.skip("no dod_caen.bsp")
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    bsp = gen_waypoints.Bsp((root / "content/dod/maps/dod_caen.bsp").read_bytes())
+    hull = gen_waypoints.Hull(bsp.planes, bsp.clipnodes, bsp.hull1_root)
+    graph = gen_waypoints.read_wpt((root / "data/waypoints/dod_caen.wpt").read_bytes())
+    x, y, z = graph["nodes"][1425]
+    assert hull.contents((x, y, z)) != gen_waypoints.CONTENTS_SOLID
+    assert abs(gen_waypoints.find_ground(hull, x, y, z + 20, z - 40) - z) < 1.0
+    assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 50, 53) == [50, 413, 1425, 53]
