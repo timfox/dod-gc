@@ -3247,6 +3247,25 @@ static void GateJump( CBasePlayer *pBot, DodBotState *state, unsigned short *but
 		UTIL_TraceHull( o, o + Vector( cosf( la ), sinf( la ), 0.0f ) * 48.0f, ignore_monsters, human_hull, pBot->edict(), &left );
 		state->heading = Dod_BotAngleDelta( 0.0f, yaw + ( right.flFraction >= left.flFraction ? 70.0f : -70.0f ) );
 		state->hold_heading_until = now + 0.6f;
+		/* a closed door ahead is no reason to drop the route (caen 1421 -> 111): open it as a player would with USE, at most once every 4 s per door, and keep the route */
+		edict_t *door_hit = low.pHit && ( FClassnameIs( low.pHit, "func_door" ) || FClassnameIs( low.pHit, "func_door_rotating" ) ) ? low.pHit :
+			( high.pHit && ( FClassnameIs( high.pHit, "func_door" ) || FClassnameIs( high.pHit, "func_door_rotating" ) ) ? high.pHit : NULL );
+		if( door_hit )
+		{
+			static float next_door_use[16];
+			const int dslot = ENTINDEX( door_hit ) & 15;
+			if( now >= next_door_use[dslot] )
+			{
+				CBaseEntity *pdoor = CBaseEntity::Instance( door_hit );
+				next_door_use[dslot] = now + 4.0f;
+				if( pdoor )
+					pdoor->Use( pBot, pBot, USE_TOGGLE, 0 );
+				ALERT( at_console, "DoD bot %s opens door %s ent %d instead of dropping its route (jump refused)\n", STRING( pBot->pev->netname ),
+					STRING( door_hit->v.classname ), ENTINDEX( door_hit ) );
+			}
+			refused[bi] = 0.0f;
+		}
+		else
 		if( why != 4 && now - refused[bi] < 4.0f && state->path_len > 0 && state->path_idx > 0 )	/* a refused planner hop is only the wall-ahead reflex, not evidence against the route: dropping it replanned the same route from the same spot */
 		{
 			ALERT( at_console, "DoD bot %s: route dropped, jump refused twice in 4 s on edge %d -> %d, penalised for 25 s, bot %.0f,%.0f,%.0f, jump from %s, heading %.0f\n", STRING( pBot->pev->netname ),
