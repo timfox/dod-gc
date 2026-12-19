@@ -2544,8 +2544,9 @@ static void StageStep( void )
 	static float armed_at;
 	static int g_track_victim;
 	static float g_track_until, g_track_next;
-	if( stage >= 9 && stage <= 12 )
+	if( stage >= 9 && stage <= 13 )
 	{
+		/* test scenario 13 (dod_caen 413 > 1425 jump): the bot starts at node 413 with the direct route 413 > 1425, the other jump edge on the way to 53. */
 		/* test scenario 12 (dod_caen 50 > 53 jump): like 11 but the bot starts at node 50, the other jump link that failed 3x. */
 		/* test scenario 11 (dod_caen step jump): the bot starts at node 1425 with route 1425 > 53, the jump link that failed 3x in earlier runs. */
 		/* test scenario 10 (dod_caen pillar gap): same as 9 but the bot starts at node 791 with route 791 > 1426 > 1423 through the gap between the two pillars. */
@@ -2585,8 +2586,8 @@ static void StageStep( void )
 					CBasePlayer *pb9 = PlayerAt( bot9 );
 					DodBotState *s9 = BotState( bot9 );
 					float ax, ay, az, bx, by, bz;
-					const int from9 = ( stage == 10 ) ? 791 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
-					const int to9 = ( stage == 10 ) ? 1426 : ( stage >= 11 ) ? 53 : 111;
+					const int from9 = ( stage == 10 ) ? 791 : ( stage == 13 ) ? 413 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
+					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
 					Dod_NavNodePos( &g_nav, from9, &ax, &ay, &az );
 					Dod_NavNodePos( &g_nav, to9, &bx, &by, &bz );
 					StagePlace( pb9, Vector( ax, ay, az ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
@@ -2613,8 +2614,9 @@ static void StageStep( void )
 							s9->path_len = plan12_len;
 						}
 						s9->path_idx = 0;
-						if( stage == 11 )
+						if( stage == 11 || stage == 13 )
 						{
+							s9->path_idx = ( stage == 13 ) ? 1 : 0;	/* r75: stage 13 bot already stands on node 413 */
 							s9->stage_role = 3;	/* r66: blind, so the 1425 > 53 jump is not interrupted by a fight (r65 stage 11 run: fight 1 from the first second) */
 							s9->path_goal = s9->nav_id;
 						}
