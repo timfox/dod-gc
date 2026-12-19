@@ -133,6 +133,7 @@ if (( ! ISO_ONLY )); then
 			dod_caen|dod_anzio) export XASH_GC_WORLD_SPILL_KIB=264 ;; # both run out of heap during client init at 288
 			dod_chemille) export XASH_GC_WORLD_SPILL_KIB=240 ;; # 288/264 run out of heap during client init, 304 takes an invalid read
 			dod_switch) export XASH_GC_WORLD_SPILL_KIB=288 ;; # the default 392 runs out of heap at boot
+			dod_kalt) export XASH_GC_WORLD_SPILL_KIB=360 ;; # 288 drops the world and HUD (sky only); the default 392 left a 6 KB heap floor in a 100 s bot game, 360 leaves 25 KB
 			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=344 ;; # 296 leaves no room for the world display-list chunk cache (sky only); 360 left 13 KB of heap at game start and sometimes ran out (mem FAIL, hi-res HUD refused), 344 leaves 35 KB
 		esac
 	fi
