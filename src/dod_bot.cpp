@@ -157,6 +157,7 @@ typedef struct DodBotState {
 	float ladder_until;
 	int want_jump;			/* the edge being walked is a jump */
 	int jump_duck;			/* tuck the legs in the air: a ledge of 30-64 units is only cleared that way (the baker's jump links go to 45) */
+	float still_since;	/* since when the bot has pushed forward on the ground at under 30 units/s (0 = not now): a low riser hops after 0.4 s, not after the 2.5 s stall timer */
 	int stall_jumped;		/* a stalled route got its one jump before it is replanned */
 	short jl_from, jl_to;	/* the jump link being tried, how many launches, since when (a miss is retried from a run-up, then the edge is penalised) */
 	int jl_count;
@@ -3537,6 +3538,16 @@ static void RunBot( int index, CBasePlayer *pBot )
 	}
 
 	move = Dod_BotDecide( &in );
+	if( state->stage_role == 3 && ( pBot->pev->flags & FL_ONGROUND ) && pBot->pev->velocity.Length2D() < 30.0f )
+	{
+		static float next_still;
+		if( gpGlobals->time >= next_still )
+		{
+			next_still = gpGlobals->time + 0.5f;
+			ALERT( at_console, "DoD STAGE still: blocked %d ledge %d fwd %.2f side %.2f nav_arrived %d group_wait %d approach %d reload %d fight %d\n", in.blocked, in.ledge, move.forward, move.side,
+				state->nav_arrived, gpGlobals->time < state->group_wait_until, gpGlobals->time < state->approach_until, state->behavior == DOD_ACT_RELOAD, fight );
+		}
+	}
 	if( !fight && gpGlobals->time < state->group_wait_until && !state->nav_arrived )
 	{
 		move.forward = 0.0f;
@@ -3835,6 +3846,30 @@ static void RunBot( int index, CBasePlayer *pBot )
 		if( !jump_why )
 			jump_why = 4;
 	}
+	/* pushing forward on the ground and going nowhere against a riser the 18-unit step cannot take (the knee-high line check passes over
+	 * it): hop it after 0.4 s. Caen 260 > 920 stood 2-3 s at a 20-26 unit worldspawn riser until the stall timer hopped. */
+	if( ( pBot->pev->flags & FL_ONGROUND ) && !( buttons & IN_JUMP ) && move.forward > 0.5f && pBot->pev->velocity.Length2D() < 30.0f && state->nav_has && !state->ladder_dir )
+	{
+		if( state->still_since == 0.0f )
+			state->still_since = gpGlobals->time;
+		else if( gpGlobals->time - state->still_since > 0.4f )
+		{
+			const float hr = state->heading * (float)M_PI / 180.0f;
+			const Vector hd( cosf( hr ), sinf( hr ), 0.0f );
+			TraceResult lo, hi;
+			UTIL_TraceHull( pBot->pev->origin, pBot->pev->origin + hd * 32.0f, ignore_monsters, human_hull, pBot->edict(), &lo );
+			UTIL_TraceHull( pBot->pev->origin + Vector( 0, 0, 26.0f ), pBot->pev->origin + Vector( 0, 0, 26.0f ) + hd * 32.0f, ignore_monsters, human_hull, pBot->edict(), &hi );
+			if( ( lo.flFraction < 1.0f || lo.fStartSolid ) && hi.flFraction >= 1.0f && !hi.fStartSolid )
+			{
+				buttons |= IN_JUMP;
+				jump_why = 4;
+				state->still_since = gpGlobals->time;
+				ALERT( at_console, "DoD bot %s: hops a low riser at %.0f,%.0f,%.0f after standing against it\n", STRING( pBot->pev->netname ), pBot->pev->origin.x, pBot->pev->origin.y, pBot->pev->origin.z );
+			}
+		}
+	}
+	else
+		state->still_since = 0.0f;
 
 	{
 		/* The one place the view turns: an eased step towards where the bot wants to look. Human-like limits
