@@ -2544,8 +2544,9 @@ static void StageStep( void )
 	static float armed_at;
 	static int g_track_victim;
 	static float g_track_until, g_track_next;
-	if( stage >= 9 && stage <= 14 )
+	if( stage >= 9 && stage <= 15 )
 	{
+		/* test scenario 15 (dod_caen 1371 > 1121): the bot starts at node 1371 with route 1371 > 1121, the other link that logged 'stuck on the way'. */
 		/* test scenario 14 (dod_caen 149 > 124): the bot starts at node 149 with route 149 > 124, a plain 187-unit walk where earlier runs logged 'stuck on the way'. */
 		/* test scenario 13 (dod_caen 413 > 1425 jump): the bot starts at node 413 with the direct route 413 > 1425, the other jump edge on the way to 53. */
 		/* test scenario 12 (dod_caen 50 > 53 jump): like 11 but the bot starts at node 50, the other jump link that failed 3x. */
@@ -2587,11 +2588,11 @@ static void StageStep( void )
 					CBasePlayer *pb9 = PlayerAt( bot9 );
 					DodBotState *s9 = BotState( bot9 );
 					float ax, ay, az, bx, by, bz;
-					const int from9 = ( stage == 10 ) ? 791 : ( stage == 14 ) ? 149 : ( stage == 13 ) ? 413 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
-					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 14 ) ? 124 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
+					const int from9 = ( stage == 10 ) ? 791 : ( stage == 15 ) ? 1371 : ( stage == 14 ) ? 149 : ( stage == 13 ) ? 413 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
+					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 15 ) ? 1121 : ( stage == 14 ) ? 124 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
 					Dod_NavNodePos( &g_nav, from9, &ax, &ay, &az );
 					Dod_NavNodePos( &g_nav, to9, &bx, &by, &bz );
-					StagePlace( pb9, Vector( ax, ay, az ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
+					StagePlace( pb9, Vector( ax, ay, az + ( stage == 15 ? 4.0f : 0.0f ) ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
 					if( s9 )
 					{
 						s9->path[0] = from9;
@@ -2615,9 +2616,9 @@ static void StageStep( void )
 							s9->path_len = plan12_len;
 						}
 						s9->path_idx = 0;
-						if( stage == 14 )
+						if( stage == 14 || stage == 15 )
 							s9->nav_pos = Vector( bx, by, bz );	/* r77: the bot's own goal was within 72 of node 149, so it counted as arrived and never walked; send it to 124 */
-						if( stage == 11 || stage == 13 || stage == 14 )
+						if( stage == 11 || stage == 13 || stage == 14 || stage == 15 )
 						{
 							s9->path_idx = ( stage == 13 ) ? 1 : 0;	/* r75: stage 13 bot already stands on node 413 */
 							s9->stage_role = 3;	/* r66: blind, so the 1425 > 53 jump is not interrupted by a fight (r65 stage 11 run: fight 1 from the first second) */
