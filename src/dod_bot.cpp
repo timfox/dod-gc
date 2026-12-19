@@ -1578,7 +1578,8 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 		state->ladder_dir = 0;
 		return FALSE;
 	}
-	if( state->path_len == 0 || state->path_goal != state->nav_id )
+	/* a bot hanging on a ladder finishes the climb before it follows a new goal: re-planning from the middle of the ladder dropped it (caen 34 > 35) */
+	if( state->path_len == 0 || ( state->path_goal != state->nav_id && !( state->ladder_dir && pBot->pev->movetype == MOVETYPE_FLY ) ) )
 	{
 		state->ladder_dir = 0;
 		if( now < state->path_replan )
@@ -1598,7 +1599,7 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			/* on a ladder: the node being climbed to is the next one */
 			float lx, ly, lz;
 			Dod_NavNodePos( &g_nav, state->path[state->path_idx + 1], &lx, &ly, &lz );
-			if( fabsf( lz - origin.z ) < 36.0f || now > state->ladder_until )
+			if( ( fabsf( lz - origin.z ) < 36.0f && pBot->pev->movetype != MOVETYPE_FLY && ( pBot->pev->flags & FL_ONGROUND ) ) || now > state->ladder_until )	/* the climb ends on the ground at the top: ending it 34 units short left the bot hanging on the ladder, and ending it in the air above the lip dropped it back down (caen 34 > 35) */
 			{
 				const BOOL timed_out = fabsf( lz - origin.z ) >= 36.0f;
 				state->ladder_dir = 0;
@@ -1624,6 +1625,18 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 					ALERT( at_console, "DoD bot %s: on ladder dir=%d pos %.0f,%.0f,%.0f vel %.0f,%.0f,%.0f movetype %d to %.0f,%.0f,%.0f flags 0x%x view %.0f,%.0f\n",
 						STRING( pBot->pev->netname ), state->ladder_dir, origin.x, origin.y, origin.z, pBot->pev->velocity.x,
 						pBot->pev->velocity.y, pBot->pev->velocity.z, (int)pBot->pev->movetype, lx, ly, lz, (int)pBot->pev->flags, pBot->pev->v_angle.x, pBot->pev->v_angle.y );
+				}
+			}
+			if( pBot->pev->movetype != MOVETYPE_FLY )
+			{
+				/* not on the ladder yet: line up with the foot node first. Cutting the corner from 28 units off to one side pushed the bot into the wall beside the
+				 * ladder, where it stood until the climb timed out (caen 34 > 35) */
+				float fx, fy, fz;
+				Dod_NavNodePos( &g_nav, state->path[state->path_idx], &fx, &fy, &fz );
+				if( ( Vector( fx, fy, 0 ) - Vector( origin.x, origin.y, 0 ) ).Length() > 10.0f )
+				{
+					*target = Vector( fx, fy, fz );
+					return TRUE;
 				}
 			}
 			*target = Vector( lx, ly, lz );
