@@ -3205,7 +3205,7 @@ static void JumpDiag( CBasePlayer *pBot, unsigned short buttons, int why )
  * and replans. dod_bot_jumplog 1 logs each refusal. */
 static void GateJump( CBasePlayer *pBot, DodBotState *state, unsigned short *buttons, int why )
 {
-	static float last[DOD_MAX_PLAYERS + 1], until[DOD_MAX_PLAYERS + 1], refused[DOD_MAX_PLAYERS + 1];
+	static float last[DOD_MAX_PLAYERS + 1], until[DOD_MAX_PLAYERS + 1], refused[DOD_MAX_PLAYERS + 1], door_grace[DOD_MAX_PLAYERS + 1];
 	static float spot_x[DOD_MAX_PLAYERS + 1][2], spot_y[DOD_MAX_PLAYERS + 1][2], spot_t[DOD_MAX_PLAYERS + 1][2];
 	const int bi = pBot->entindex();
 	const float now = gpGlobals->time;
@@ -3258,6 +3258,7 @@ static void GateJump( CBasePlayer *pBot, DodBotState *state, unsigned short *but
 			{
 				CBaseEntity *pdoor = CBaseEntity::Instance( door_hit );
 				next_door_use[dslot] = now + 4.0f;
+				door_grace[bi] = now + 6.0f;
 				if( pdoor )
 					pdoor->Use( pBot, pBot, USE_TOGGLE, 0 );
 				ALERT( at_console, "DoD bot %s opens door %s ent %d instead of dropping its route (jump refused)\n", STRING( pBot->pev->netname ),
@@ -3265,6 +3266,9 @@ static void GateJump( CBasePlayer *pBot, DodBotState *state, unsigned short *but
 			}
 			refused[bi] = 0.0f;
 		}
+		else
+		if( now < door_grace[bi] )
+			refused[bi] = 0.0f;	/* the door this bot just opened is still swinging: a second refused hop is the door, not a bad edge (r104: Keller dropped 1421 -> 111 two seconds after opening it) */
 		else
 		if( why != 4 && now - refused[bi] < 4.0f && state->path_len > 0 && state->path_idx > 0 )	/* a refused planner hop is only the wall-ahead reflex, not evidence against the route: dropping it replanned the same route from the same spot */
 		{
