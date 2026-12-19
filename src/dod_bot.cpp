@@ -2666,6 +2666,15 @@ static void StageStep( void )
 							r9->path[r9->path_idx], ( Vector( qx, qy, 0 ) - Vector( pb9->pev->origin.x, pb9->pev->origin.y, 0 ) ).Length(), qz - pb9->pev->origin.z,
 							( r9->path_idx + 1 < r9->path_len && Dod_NavEdgeKind( &g_nav, r9->path[r9->path_idx], r9->path[r9->path_idx + 1] ) == DOD_NAV_JUMP ) ? 1 : 0,
 							pb9->pev->velocity.x, pb9->pev->velocity.y, pb9->pev->angles.y );
+						/* what blocks the way: the player hull from the bot toward the node, level and lifted by 0, 8, 18, 26 units (step height 18) */
+						for( int lift = 0; lift <= 26; lift += ( lift < 8 ? 8 : ( lift < 18 ? 10 : 8 ) ) )
+						{
+							TraceResult hl;
+							Vector a9 = pb9->pev->origin + Vector( 0, 0, (float)lift ), b9( qx, qy, pb9->pev->origin.z + (float)lift );
+							UTIL_TraceHull( a9, b9, dont_ignore_monsters, human_hull, pb9->edict(), &hl );
+							ALERT( at_console, "DoD STAGE hull: lift %d frac %.2f startsolid %d hit %s normal %.2f %.2f %.2f end z %.0f\n", lift, hl.flFraction, (int)hl.fStartSolid,
+								hl.pHit ? STRING( hl.pHit->v.classname ) : "none", hl.vecPlaneNormal.x, hl.vecPlaneNormal.y, hl.vecPlaneNormal.z, hl.vecEndPos.z );
+						}
 					}
 				}
 			}
