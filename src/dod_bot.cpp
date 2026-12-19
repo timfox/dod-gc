@@ -2438,6 +2438,11 @@ static void StagePlace( CBasePlayer *pBot, const Vector &pos, float yaw )
 		state->yaw_vel = state->pitch_vel = 0.0f;
 		state->stage_yaw = yaw;
 		state->path_len = 0;
+		state->path_best = 1e9f;	/* a teleport restarts the progress clocks: stale ones made the stall hop fire on the first frame (r63: jump_why 2 at placement) */
+		state->path_progress_time = state->goal_progress_time = gpGlobals->time;
+		state->stall_jumped = 0;
+		state->jump_until = 0.0f;
+		state->want_jump = 0;
 	}
 }
 
