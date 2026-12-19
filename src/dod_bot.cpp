@@ -1691,6 +1691,8 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 					STRING( pBot->pev->netname ), (int)state->path[state->path_idx], origin.x, origin.y, origin.z, nx, ny, nz, dist,
 					( pBot->pev->flags & FL_ONGROUND ) ? 1 : 0 );
 				state->path_len = 0;	/* the route is done: walk the last stretch to the goal itself */
+				if( state->stage_role == 3 )
+					state->nav_has = 0;	/* a staged test bot stops pinning its test destination once the test route is walked (r87: it re-planned 425 > 425 every 2 s) */
 				return FALSE;
 			}
 			if( Dod_NavEdgeKind( &g_nav, state->path[state->path_idx], state->path[state->path_idx + 1] ) == DOD_NAV_LADDER )
