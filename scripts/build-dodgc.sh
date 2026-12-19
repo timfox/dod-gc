@@ -123,7 +123,7 @@ if (( ! ISO_ONLY )); then
 			dod_caen|dod_anzio) export XASH_GC_WORLD_SPILL_KIB=264 ;; # both run out of heap during client init at 288
 			dod_chemille) export XASH_GC_WORLD_SPILL_KIB=240 ;; # 288/264 run out of heap during client init, 304 takes an invalid read
 			dod_switch) export XASH_GC_WORLD_SPILL_KIB=288 ;; # the default 392 runs out of heap at boot
-			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=360 ;; # 296 leaves no room for the world display-list chunk cache (sky only)
+			dod_avalanche) export XASH_GC_WORLD_SPILL_KIB=344 ;; # 296 leaves no room for the world display-list chunk cache (sky only); 360 left 13 KB of heap at game start and sometimes ran out (mem FAIL, hi-res HUD refused), 344 leaves 35 KB
 		esac
 	fi
 	# The Pearl Harbor air raid is ~30 KB of MEM1, so it is compiled out when no dod_ph_* map is going on the disc.
