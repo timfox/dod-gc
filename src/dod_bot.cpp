@@ -2014,10 +2014,14 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 					return TRUE;
 				}
 			}
-			if( aligned || dist < 40.0f )
+			if( aligned || dist < 24.0f || ( dist < 40.0f && now - state->jl_time > 0.8f ) )
 			{
+				/* from a standstill 36 units short a 24-unit climb is missed (caen 1425 -> 53: jumped at speed 86, landed short): within 24-40 units and slow, walk at the link first to build speed, jump after 0.8 s regardless */
 				if( !( state->want_jump ) )
+				{
 					state->jl_count++;
+					ALERT( at_console, "DoD bot %s: jump link %d -> %d launch %d: dist %.0f dz %.0f speed %.0f aligned %d waited %.1f s\n", STRING( pBot->pev->netname ), (int)lf, (int)lt, state->jl_count, dist, nz - origin.z, spd, (int)aligned, now - state->jl_time );
+				}
 				state->want_jump = 1;
 				state->jump_duck = ( nz - origin.z ) > 30.0f;
 			}
@@ -2030,6 +2034,11 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 				UTIL_TraceLine( origin + away * 48.0f, origin + away * 48.0f - Vector( 0, 0, 80.0f ), ignore_monsters, pBot->edict(), &bf );
 				if( bf.flFraction >= 1.0f || bf.vecEndPos.z + 36.0f < origin.z - 24.0f )
 				{
+					if( dist >= 24.0f && now - state->jl_time < 0.8f )
+					{
+						*target = Vector( nx, ny, nz );	/* no room for a run-up: walk at the link to build some speed first, a standing jump 36 short lands short (r65) */
+						return TRUE;
+					}
 					if( !state->want_jump )
 						state->jl_count++;
 					state->want_jump = 1;
@@ -2596,6 +2605,11 @@ static void StageStep( void )
 							s9->path_len = plan12_len;
 						}
 						s9->path_idx = 0;
+						if( stage == 11 )
+						{
+							s9->stage_role = 3;	/* r66: blind, so the 1425 > 53 jump is not interrupted by a fight (r65 stage 11 run: fight 1 from the first second) */
+							s9->path_goal = s9->nav_id;
+						}
 						if( stage == 12 )
 						{
 							s9->path_idx = 1;	/* r62: the bot stands on node 50 already; aiming at it first let the first frame run at full speed (fwd 0.96) toward 413 and overshoot it */
