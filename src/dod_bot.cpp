@@ -2445,7 +2445,8 @@ static void UpdateArrival( CBasePlayer *pBot, DodBotState *state )
 			( state->nav_pos - pBot->pev->origin ).Length2D() < 72.0f && fabsf( state->nav_pos.z - pBot->pev->origin.z ) < 72.0f;
 		break;
 	default:
-		state->nav_arrived = state->nav_has && state->has_goal && state->arrived;
+		/* test scenario bots walking a staged route (role 3) ignore the capture volume: avalanche node 167 lies inside one, so the bot counted as arrived and stood still (r108) */
+		state->nav_arrived = state->nav_has && state->has_goal && state->arrived && state->stage_role != 3;
 		break;
 	}
 }
