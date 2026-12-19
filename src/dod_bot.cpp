@@ -1944,6 +1944,9 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			const float to_len = to2.Length();
 			const BOOL aligned = to_len > 1.0f && spd > 140.0f &&
 				( pBot->pev->velocity.x * to2.x + pBot->pev->velocity.y * to2.y ) / ( spd * to_len ) > 0.8f;
+			/* running at a climb of more than 16 units: jump 44 units out, not at the foot (a jump at 19 units at speed 222 hits the riser: r70) */
+			const BOOL running_at_step = to_len > 1.0f && spd > 140.0f && to_len < 44.0f && ( nz - origin.z ) > 16.0f &&
+				( pBot->pev->velocity.x * to2.x + pBot->pev->velocity.y * to2.y ) / ( spd * to_len ) > 0.5f;
 			if( lf != state->jl_from || lt != state->jl_to || now - state->jl_time > 12.0f )
 			{
 				state->jl_from = lf; state->jl_to = lt; state->jl_count = 0; state->jl_time = now;
@@ -2015,7 +2018,7 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 					return TRUE;
 				}
 			}
-			if( aligned || dist < 24.0f || ( dist < 40.0f && now - state->jl_time > 0.8f ) )
+			if( aligned || running_at_step || dist < 24.0f || ( dist < 40.0f && now - state->jl_time > 0.8f ) )
 			{
 				/* from a standstill 36 units short a 24-unit climb is missed (caen 1425 -> 53: jumped at speed 86, landed short): within 24-40 units and slow, walk at the link first to build speed, jump after 0.8 s regardless */
 				if( now - state->jl_launch_time > 0.8f )
