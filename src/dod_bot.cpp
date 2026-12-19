@@ -1637,7 +1637,11 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 		 * route while the bot was still jumping, and it then fell back to the street with no route to steer by */
 		const BOOL airborne_land = last && state->path_idx > 0 && !( pBot->pev->flags & FL_ONGROUND ) && now - state->path_progress_time < 3.0f &&
 			Dod_NavEdgeKind( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx] ) == DOD_NAV_JUMP;
-		if( !airborne_land && dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
+		/* the far end of a jump link also counts only when the bot is level with it: at caen's 53 (24 above 1425) the 40-unit height slack ended the
+		 * route from the lower shelf, 40 units away, without the bot ever making the climb */
+		const BOOL landed_level = !( last && state->path_idx > 0 && Dod_NavEdgeKind( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx] ) == DOD_NAV_JUMP ) ||
+			fabsf( nz - origin.z ) < 14.0f || now - state->path_progress_time >= 4.0f;
+		if( !airborne_land && landed_level && dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
 		{
 			if( !last && !strict && dist > 12.0f && now - state->path_progress_time < 3.0f )
 			{
@@ -3836,9 +3840,10 @@ static void RunBot( int index, CBasePlayer *pBot )
 			if( gpGlobals->time >= next_cmd_log )
 			{
 				next_cmd_log = gpGlobals->time + 0.25f;
-				ALERT( at_console, "DoD STAGE cmd: pos %.0f,%.0f,%.0f vel %.0f,%.0f view yaw %.0f fwd %.2f side %.2f buttons 0x%x jump_why %d want_jump %d nav_has %d arrived %d fight %d\n",
+				ALERT( at_console, "DoD STAGE cmd: pos %.0f,%.0f,%.0f vel %.0f,%.0f view yaw %.0f fwd %.2f side %.2f buttons 0x%x jump_why %d want_jump %d nav_has %d arrived %d fight %d group_wait %d behavior %d zone_stop %d approach %d\n",
 					pBot->pev->origin.x, pBot->pev->origin.y, pBot->pev->origin.z, pBot->pev->velocity.x, pBot->pev->velocity.y, viewangles[1],
-					move.forward, move.side, (unsigned)buttons, jump_why, state->want_jump, state->nav_has, state->nav_arrived, fight ? 1 : 0 );
+					move.forward, move.side, (unsigned)buttons, jump_why, state->want_jump, state->nav_has, state->nav_arrived, fight ? 1 : 0,
+					gpGlobals->time < state->group_wait_until ? 1 : 0, (int)state->behavior, zone_stop ? 1 : 0, gpGlobals->time < state->approach_until ? 1 : 0 );
 			}
 		}
 		if( CVAR_GET_FLOAT( "dod_bot_jumplog" ) != 0.0f )
