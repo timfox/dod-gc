@@ -2454,7 +2454,7 @@ static void StagePlace( CBasePlayer *pBot, const Vector &pos, float yaw )
 	UTIL_SetOrigin( pBot->pev, pos );
 	if( state )
 	{
-		state->yaw = state->want_yaw = yaw;	/* a teleport, not a turn */
+		state->yaw = state->want_yaw = state->heading = yaw;	/* a teleport, not a turn (a stale heading rotated the move command to fwd -1) */
 		state->pitch = state->want_pitch = 0.0f;
 		state->yaw_vel = state->pitch_vel = 0.0f;
 		state->stage_yaw = yaw;
