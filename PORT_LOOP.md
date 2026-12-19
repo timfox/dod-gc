@@ -31,3 +31,11 @@ Tim's goal: keep improving the Day of Defeat GameCube port in small, verified st
 - Environment: devkitPro is at `/opt/devkitpro` (`export DEVKITPRO=/opt/devkitpro DEVKITPPC=/opt/devkitpro/devkitPPC`). The drive `/run/media/tim/Expansion` is NOT mounted; the live shared engine is `/run/media/tim/Expansion1/xash3d-gc`. Many `engine` symlinks and old worktrees still point at the unmounted path; use your own engine worktree (see below) and the repo's env overrides instead.
 - Keep GPU use to a minimum (the GPU is busy with other jobs until Dec 11 08:00 PT); Dolphin runs should use software/low-cost rendering where the scripts allow.
 - DoD focus: bot behaviour and objective play, networking/LAN, memory/frame time, HUD/menus, audio; consult `~/Desktop/dod-gc` HEAD (branch `claude/bots-trip2`, unmerged bot work) via `git log` if you want to build on it, but do not edit that tree.
+
+## NON-INTERACTIVE ROUND RULES (Tim, Dec 11 2026, overrides AGENTS.md handoff rules for loop rounds)
+- Nobody is watching this run, so there's nobody to answer questions. NEVER end a round by asking permission. Decide and act.
+- You are authorized to claim, log and close the round in `.port-work/LOG.md` inside this worktree INSTEAD of ~/GopexLLC/HANDOFF.md or any file outside the worktree. Don't touch files outside the worktree.
+- Every round must make one concrete, testable change: edit code, build, run it in Dolphin or the headless test, and capture evidence. A round that only reads or plans is a failed round. If blocked, pick the next item on the list.
+- Commit signing times out: if `git commit` hangs or fails on signing, stage the work, note it in LOG.md and keep going (Tim will fix signing). Never force-push.
+- Keep capture files small. The disk is nearly full.
+- Never turn on Dolphin DumpTextures (or other dump options) in GFX.ini. Tim wants it off.
