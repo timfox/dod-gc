@@ -2600,7 +2600,7 @@ static void StageStep( void )
 					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 22 ) ? 91 : ( stage == 21 ) ? 425 : ( stage == 20 ) ? 833 : ( stage == 19 ) ? 189 : ( stage == 18 ) ? 522 : ( stage == 17 ) ? 810 : ( stage == 16 ) ? 114 : ( stage == 15 ) ? 1121 : ( stage == 14 ) ? 124 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
 					Dod_NavNodePos( &g_nav, from9, &ax, &ay, &az );
 					Dod_NavNodePos( &g_nav, to9, &bx, &by, &bz );
-					StagePlace( pb9, Vector( ax, ay, az + ( stage >= 15 ? 4.0f : 0.0f ) ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
+					StagePlace( pb9, Vector( ax, ay, az + ( stage == 22 ? 2.0f : stage >= 15 ? 4.0f : 0.0f ) ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
 					if( s9 )
 					{
 						s9->path[0] = from9;
