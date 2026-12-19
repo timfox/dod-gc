@@ -163,6 +163,7 @@ typedef struct DodBotState {
 	float approach_until;	/* near a jump take-off node: walk slowly until this time so the bot stops on it instead of running past */
 	int jl_has_spot;	/* after a miss: a higher launch spot within 64 units of the foot of the link is walked to first, and jumped from */
 	float jl_spot_until, jl_spot_try;
+	float jl_launch_time;	/* when jump was last pressed on this link: a miss is only judged once the bot is back on the ground */
 	Vector jl_spot;
 	float jl_time;
 	short hop_from, hop_to;	/* the edge of the last stall hop and when: the same edge is not hopped again for 60 s (it is replanned) */
@@ -1978,7 +1979,7 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 					return TRUE;
 				}
 			}
-			else if( state->jl_count >= 1 && !state->want_jump && now - state->jl_spot_try > 2.0f && spd < 120.0f )
+			else if( state->jl_count >= 1 && !state->want_jump && now - state->jl_launch_time > 0.8f && ( pBot->pev->flags & FL_ONGROUND ) && now - state->jl_spot_try > 2.0f && spd < 120.0f )
 			{
 				/* a miss: the floor within 64 units that is highest (a lip is lower from a crest): walk there and jump from it */
 				float best_z = origin.z + 6.0f, a;
@@ -2017,9 +2018,10 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			if( aligned || dist < 24.0f || ( dist < 40.0f && now - state->jl_time > 0.8f ) )
 			{
 				/* from a standstill 36 units short a 24-unit climb is missed (caen 1425 -> 53: jumped at speed 86, landed short): within 24-40 units and slow, walk at the link first to build speed, jump after 0.8 s regardless */
-				if( !( state->want_jump ) )
+				if( now - state->jl_launch_time > 0.8f )
 				{
 					state->jl_count++;
+					state->jl_launch_time = now;
 					ALERT( at_console, "DoD bot %s: jump link %d -> %d launch %d: dist %.0f dz %.0f speed %.0f aligned %d waited %.1f s\n", STRING( pBot->pev->netname ), (int)lf, (int)lt, state->jl_count, dist, nz - origin.z, spd, (int)aligned, now - state->jl_time );
 				}
 				state->want_jump = 1;
@@ -2039,8 +2041,11 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 						*target = Vector( nx, ny, nz );	/* no room for a run-up: walk at the link to build some speed first, a standing jump 36 short lands short (r65) */
 						return TRUE;
 					}
-					if( !state->want_jump )
+					if( now - state->jl_launch_time > 0.8f )
+					{
 						state->jl_count++;
+						state->jl_launch_time = now;
+					}
 					state->want_jump = 1;
 					state->jump_duck = ( nz - origin.z ) > 30.0f;
 					*target = Vector( nx, ny, nz );
