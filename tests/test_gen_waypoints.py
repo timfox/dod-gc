@@ -426,3 +426,41 @@ def test_caen_shelf_node_1425_is_not_inside_the_riser():
     assert hull.contents((x, y, z)) != gen_waypoints.CONTENTS_SOLID
     assert abs(gen_waypoints.find_ground(hull, x, y, z + 20, z - 40) - z) < 1.0
     assert gen_waypoints.shortest_path(graph["nodes"], graph["adj"], 50, 53) == [50, 413, 1425, 53]
+
+
+def test_no_shipped_waypoint_is_buried_in_solid_geometry():
+    """A bot standing on a node buried more than 3 units inside the standing hull's solid cannot move or jump (the
+    caen 1425 wedge). Touching the surface by a unit is fine; every shipped map must have no deeper node."""
+    import pathlib
+    import sys
+
+    import pytest
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / "tools"))
+    import gen_waypoints
+
+    checked = 0
+    for wpt in sorted((root / "data/waypoints").glob("*.wpt")):
+        bsp_path = root / "content/dod/maps" / (wpt.stem + ".bsp")
+        if not bsp_path.exists():
+            continue
+        bsp = gen_waypoints.Bsp(bsp_path.read_bytes())
+        hull = gen_waypoints.Hull(bsp.planes, bsp.clipnodes, bsp.hull1_root)
+        nodes = gen_waypoints.read_wpt(wpt.read_bytes())["nodes"]
+        solid = gen_waypoints.CONTENTS_SOLID
+        buried = []
+        for i, (x, y, z) in enumerate(nodes):
+            if hull.contents((x, y, z)) != solid:
+                continue
+            free = any(
+                hull.contents((x + dx * d, y + dy * d, z + dz * d)) != solid
+                for d in (2, 3)
+                for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+            )
+            if not free:
+                buried.append(i)
+        assert not buried, f"{wpt.stem}: nodes buried in solid {buried[:10]}"
+        checked += 1
+    if not checked:
+        pytest.skip("no maps")
