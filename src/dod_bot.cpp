@@ -2562,7 +2562,8 @@ static void StageStep( void )
 	static float armed_at;
 	static int g_track_victim;
 	static float g_track_until, g_track_next;
-	if( stage >= 9 && stage <= 30 )
+	if( stage >= 9 && stage <= 31 )
+		/* test scenario 31 (dod_caen 522 > 519): the bot starts at node 522 with route 522 > 519, the edge where a stall hop dropped a route in r104. */
 		/* test scenario 30 (dod_caen 35 > 34 ladder): the bot starts at node 35 at the top of the ladder with route 35 > 34, the same ladder walked down. */
 		/* test scenario 29 (dod_caen 34 > 35 ladder): the bot starts at node 34 with route 34 > 35, a ladder edge (+184 over 358 units), the first ladder edge tested. */
 		/* test scenario 28 (dod_caen 756 > 437 jump): the bot starts at node 756 with route 756 > 437, a 40-unit climb jump edge. */
@@ -2616,8 +2617,8 @@ static void StageStep( void )
 					CBasePlayer *pb9 = PlayerAt( bot9 );
 					DodBotState *s9 = BotState( bot9 );
 					float ax, ay, az, bx, by, bz;
-					const int from9 = ( stage == 10 ) ? 791 : ( stage == 30 ) ? 35 : ( stage == 29 ) ? 34 : ( stage == 28 ) ? 756 : ( stage == 27 ) ? 291 : ( stage == 26 ) ? 778 : ( stage == 25 ) ? 187 : ( stage == 24 ) ? 260 : ( stage == 23 ) ? 579 : ( stage == 22 ) ? 457 : ( stage == 21 ) ? 1236 : ( stage == 20 ) ? 138 : ( stage == 19 ) ? 518 : ( stage == 18 ) ? 138 : ( stage == 17 ) ? 97 : ( stage == 16 ) ? 116 : ( stage == 15 ) ? 1371 : ( stage == 14 ) ? 149 : ( stage == 13 ) ? 413 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
-					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 30 ) ? 34 : ( stage == 29 ) ? 35 : ( stage == 28 ) ? 437 : ( stage == 27 ) ? 920 : ( stage == 26 ) ? 359 : ( stage == 25 ) ? 186 : ( stage == 24 ) ? 920 : ( stage == 23 ) ? 229 : ( stage == 22 ) ? 91 : ( stage == 21 ) ? 425 : ( stage == 20 ) ? 833 : ( stage == 19 ) ? 189 : ( stage == 18 ) ? 522 : ( stage == 17 ) ? 810 : ( stage == 16 ) ? 114 : ( stage == 15 ) ? 1121 : ( stage == 14 ) ? 124 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
+					const int from9 = ( stage == 10 ) ? 791 : ( stage == 31 ) ? 522 : ( stage == 30 ) ? 35 : ( stage == 29 ) ? 34 : ( stage == 28 ) ? 756 : ( stage == 27 ) ? 291 : ( stage == 26 ) ? 778 : ( stage == 25 ) ? 187 : ( stage == 24 ) ? 260 : ( stage == 23 ) ? 579 : ( stage == 22 ) ? 457 : ( stage == 21 ) ? 1236 : ( stage == 20 ) ? 138 : ( stage == 19 ) ? 518 : ( stage == 18 ) ? 138 : ( stage == 17 ) ? 97 : ( stage == 16 ) ? 116 : ( stage == 15 ) ? 1371 : ( stage == 14 ) ? 149 : ( stage == 13 ) ? 413 : ( stage == 12 ) ? 50 : ( stage == 11 ) ? 1425 : 1421;
+					const int to9 = ( stage == 10 ) ? 1426 : ( stage == 31 ) ? 519 : ( stage == 30 ) ? 34 : ( stage == 29 ) ? 35 : ( stage == 28 ) ? 437 : ( stage == 27 ) ? 920 : ( stage == 26 ) ? 359 : ( stage == 25 ) ? 186 : ( stage == 24 ) ? 920 : ( stage == 23 ) ? 229 : ( stage == 22 ) ? 91 : ( stage == 21 ) ? 425 : ( stage == 20 ) ? 833 : ( stage == 19 ) ? 189 : ( stage == 18 ) ? 522 : ( stage == 17 ) ? 810 : ( stage == 16 ) ? 114 : ( stage == 15 ) ? 1121 : ( stage == 14 ) ? 124 : ( stage == 13 ) ? 1425 : ( stage >= 11 ) ? 53 : 111;
 					Dod_NavNodePos( &g_nav, from9, &ax, &ay, &az );
 					Dod_NavNodePos( &g_nav, to9, &bx, &by, &bz );
 					StagePlace( pb9, Vector( ax, ay, az + ( stage == 22 ? 2.0f : stage >= 15 ? 4.0f : 0.0f ) ), atan2f( by - ay, bx - ax ) * 180.0f / (float)M_PI );
