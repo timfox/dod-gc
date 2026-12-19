@@ -1633,7 +1633,11 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 		const BOOL strict = jump_next && now - state->path_progress_time < 4.0f;
 		if( strict && dist < 90.0f && dist >= 20.0f )
 			state->approach_until = now + 0.2f;
-		if( dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
+		/* the far end of a jump link counts only once the bot has landed on it: reached in mid-air (40 units short of caen's 53) ended the
+		 * route while the bot was still jumping, and it then fell back to the street with no route to steer by */
+		const BOOL airborne_land = last && state->path_idx > 0 && !( pBot->pev->flags & FL_ONGROUND ) && now - state->path_progress_time < 3.0f &&
+			Dod_NavEdgeKind( &g_nav, state->path[state->path_idx - 1], state->path[state->path_idx] ) == DOD_NAV_JUMP;
+		if( !airborne_land && dist < ( strict ? 20.0f : DOD_BOT_NODE_REACH ) && fabsf( nz - origin.z ) < ( strict ? 12.0f : 40.0f ) )	/* was 72: a bot under a ledge counted as on it and stalled on the climb */
 		{
 			if( !last && !strict && dist > 12.0f && now - state->path_progress_time < 3.0f )
 			{
@@ -2015,6 +2019,20 @@ static BOOL NavTarget( CBasePlayer *pBot, DodBotState *state, Vector *target )
 			}
 			else if( dist < 64.0f && spd < 100.0f && gpGlobals->time >= state->hold_heading_until )
 			{
+				/* the run-up goes straight away from the link: with no floor there (caen's 1425 shelf ends 30 units behind it, then drops to the street)
+				 * backing off only walks the bot over the edge, so jump from where it stands */
+				const Vector away = to_len > 1.0f ? Vector( -to2.x / to_len, -to2.y / to_len, 0.0f ) : Vector( 0, 0, 0 );
+				TraceResult bf;
+				UTIL_TraceLine( origin + away * 48.0f, origin + away * 48.0f - Vector( 0, 0, 80.0f ), ignore_monsters, pBot->edict(), &bf );
+				if( bf.flFraction >= 1.0f || bf.vecEndPos.z + 36.0f < origin.z - 24.0f )
+				{
+					if( !state->want_jump )
+						state->jl_count++;
+					state->want_jump = 1;
+					state->jump_duck = ( nz - origin.z ) > 30.0f;
+					*target = Vector( nx, ny, nz );
+					return TRUE;
+				}
 				state->heading = Dod_BotAngleDelta( 0.0f, YawTo( origin, Vector( nx, ny, nz ) ) + 180.0f );
 				state->hold_heading_until = gpGlobals->time + 0.45f;	/* back off for a run-up */
 			}
