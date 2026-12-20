@@ -130,6 +130,7 @@ if (( ! ISO_ONLY )); then
 		case "$SPILL_MAP" in
 			dod_escape|dod_donner) export XASH_GC_WORLD_SPILL_KIB=288 ;;
 			dod_flash) export XASH_GC_WORLD_SPILL_KIB=328 ;; # the default 392 left a 5 KB heap floor in a 100 s bot game, 328 leaves 12-15 KB (two runs), world and HUD draw
+			dod_merderet) export XASH_GC_WORLD_SPILL_KIB=328 ;; # the default 392 left a 6 KB heap floor in a 100 s bot game, 328 leaves 31 KB, world and HUD draw
 			dod_forest) export XASH_GC_WORLD_SPILL_KIB=328 ;; # 288 leaves no room for the world display-list chunk cache (sky only); 352 left an 8 KB heap floor in a 100 s bot game, 328 leaves 30 KB
 			dod_caen|dod_anzio) export XASH_GC_WORLD_SPILL_KIB=264 ;; # both run out of heap during client init at 288
 			dod_chemille) export XASH_GC_WORLD_SPILL_KIB=240 ;; # 288/264 run out of heap during client init, 304 takes an invalid read
