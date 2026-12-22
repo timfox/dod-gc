@@ -333,6 +333,8 @@ if [[ -n "$SMOKE_MAP" ]]; then
 	(( DUMPFRAMES )) && DISC_ARGS+=(--probe-dumpframes)
 fi
 
+# DODGC_START_MAP=dod_x pins the map New Game starts on a --play disc (default: random), so two builds can be compared on the same map.
+[[ -n "${DODGC_START_MAP:-}" ]] && export XASH_GC_PROBE_STARTMAP="$DODGC_START_MAP"
 TMPDIR="$XASH3D_GC_ISO_CACHE" \
 	python3 "$DODGC_ENGINE/scripts/build-gamecube-disc.py" "${DISC_ARGS[@]}"
 
